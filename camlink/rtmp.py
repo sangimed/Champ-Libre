@@ -19,11 +19,12 @@ RESOLUTIONS = {'480p': 0x47, '720p': 0x04, '1080p': 0x0a}
 class _PipeReader:
     """Expose a non-seekable subprocess pipe to PyAV."""
 
-    def __init__(self, pipe):
+    def __init__(self, pipe, read1=False):
         self.pipe = pipe
+        self.read1 = read1
 
     def read(self, size):
-        return self.pipe.read(size)
+        return self.pipe.read1(size) if self.read1 else self.pipe.read(size)
 
 
 def configure_payload(url: str, resolution: str, fps: int, bitrate: int) -> bytes:
@@ -75,9 +76,12 @@ class StreamControl:
 class Receiver:
     """Use FFmpeg's single-publisher RTMP listener and decode its video with PyAV."""
 
-    def __init__(self, address, port, on_frame):
+    def __init__(self, address, port, on_frame, pipe_read1=False):
         self.url = f'rtmp://{address}:{port}/live/camera'
         self.on_frame = on_frame
+        self.pipe_read1 = pipe_read1
+        self.decode_seconds = self.output_seconds = 0.0
+        self.timed_packets = self.timed_frames = 0
         self.process = None
         self.frames = self.bytes = self.errors = 0
         self.last_frame = 0.0
@@ -95,22 +99,29 @@ class Receiver:
     def run(self):
         """Decode the remuxed stream; a stopped process unblocks the pipe."""
         try:
-            with av.open(_PipeReader(self.process.stdout), format='mpegts', buffer_size=4096,
+            with av.open(_PipeReader(self.process.stdout, self.pipe_read1), format='mpegts', buffer_size=4096,
                          options={'probesize': '32768', 'analyzeduration': '0'}) as container:
                 stream = container.streams.video[0]
                 self.codec_name = stream.codec_context.name
                 log(f'RTMP incoming codec: {self.codec_name}')
                 for packet in container.demux(stream):
                     self.bytes += packet.size
+                    started = time.perf_counter()
                     try:
                         frames = packet.decode()
                     except av.error.FFmpegError:
                         self.errors += 1
                         continue
+                    finally:
+                        self.decode_seconds += time.perf_counter() - started
+                        self.timed_packets += 1
                     for frame in frames:
                         self.frames += 1
                         self.last_frame = time.monotonic()
+                        started = time.perf_counter()
                         self.on_frame(frame, 0.0)
+                        self.output_seconds += time.perf_counter() - started
+                        self.timed_frames += 1
         except (av.error.FFmpegError, OSError, IndexError, ValueError):
             if self.process.poll() is None:
                 log('RTMP video input ended or could not be decoded')

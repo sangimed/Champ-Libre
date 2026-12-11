@@ -238,7 +238,8 @@ async def run_rtmp(args: argparse.Namespace) -> None:
     """Run one experimental Action 4 RTMP session and clean up on every exit."""
     outputs = Outputs(not args.no_vcam, args.fps,
                       (1920, 1080) if args.vcam_resolution == "1080p" else LIVE_VIEW_SIZE)
-    receiver = rtmp.Receiver(str(args.rtmp_address), args.rtmp_port, outputs.on_frame)
+    receiver = rtmp.Receiver(str(args.rtmp_address), args.rtmp_port, outputs.on_frame,
+                             pipe_read1=getattr(args, "rtmp_pipe_read1", False))
     link = ble.BleLink()
     control = None
     reader = None
@@ -290,6 +291,10 @@ async def run_rtmp(args: argparse.Namespace) -> None:
                     f"video packets {(receiver.bytes - report[2]) * 8 / span / 1e6:.1f} Mbit/s, "
                     f"decode_errors={receiver.errors}; dropped frames unknown; "
                     f"reconnect attempts=0; end-to-end latency unavailable")
+                if receiver.timed_packets and receiver.timed_frames:
+                    log(f"RTMP processing averages: decode {receiver.decode_seconds * 1000 / receiver.timed_packets:.2f} ms/packet; "
+                        f"output callback {receiver.output_seconds * 1000 / receiver.timed_frames:.2f} ms/frame "
+                        "(excludes input buffering and display latency)")
                 report = (now, receiver.frames, receiver.bytes)
     finally:
         if control is not None:
@@ -455,6 +460,7 @@ def main() -> None:
     parser.add_argument("--bitrate", type=int, default=6000, help="requested RTMP video bitrate in kbit/s")
     parser.add_argument("--rtmp-address", type=ipaddress.IPv4Address, help="private IPv4 address of this computer for the RTMP listener")
     parser.add_argument("--rtmp-port", type=int, default=1935, help="RTMP listener port")
+    parser.add_argument("--rtmp-pipe-read1", action="store_true", help="experiment: return available pipe bytes without waiting for a full read")
     parser.add_argument("--rtmp-timeout", type=float, default=30, help="seconds to wait for the first decoded RTMP frame")
     parser.add_argument("--vcam-resolution", choices=("720p", "1080p"), default="720p", help="RTMP virtual camera output resolution")
     parser.add_argument("--scan", action="store_true", help="list the DJI Osmo cameras nearby and exit")

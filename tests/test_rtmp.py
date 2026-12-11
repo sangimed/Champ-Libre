@@ -59,6 +59,27 @@ class ReceiverTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+class PipeReaderTests(unittest.TestCase):
+    """Check that the experimental pipe mode preserves both read strategies."""
+
+    def test_read1_is_independent_and_returns_short_reads(self):
+        """The opt-in path returns available bytes without filling the requested size."""
+        from unittest.mock import Mock
+        pipe = Mock()
+        pipe.read1.return_value = b'partial'
+        self.assertEqual(rtmp._PipeReader(pipe, read1=True).read(4096), b'partial')
+        pipe.read1.assert_called_once_with(4096)
+        pipe.read.assert_not_called()
+
+    def test_default_preserves_buffered_read(self):
+        """The default keeps the hardware-validated buffered pipe behavior."""
+        from unittest.mock import Mock
+        pipe = Mock()
+        pipe.read.return_value = b'data'
+        self.assertEqual(rtmp._PipeReader(pipe).read(4096), b'data')
+        pipe.read.assert_called_once_with(4096)
+
+
 class RtmpCliTests(unittest.TestCase):
     """Validate opt-in RTMP arguments through the real command-line parser."""
 
