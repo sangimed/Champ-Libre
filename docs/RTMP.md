@@ -3,7 +3,7 @@
 This opt-in path uses the Action 4 binary livestream sequence reported by
 [Osmosis](VIDEO_QUALITY_RESEARCH.md), FFmpeg as a single-publisher RTMP listener,
 and PyAV for decoding. It does not need Mimo during normal operation or a PC
-Wi-Fi adapter. It has not been validated with this fork on a physical camera.
+Wi-Fi adapter. The user validated this path on an Action 4 at 1080p30, approximately 6.2 Mbit/s, with no decoding errors or reconnects; observed camera-to-display latency was 4–5 seconds.
 Live View remains the default. RTMP currently requires an identified Action 4,
 LAN mode, and the router SSID; the documented sequence sends the Wi-Fi join even
 when the camera is already connected. On exit OsmoCam attempts to stop the
@@ -66,3 +66,71 @@ The camera's codec and successful handling of these settings are not guaranteed.
 The listener drops audio, has no source authentication, and is intended only for
 a trusted LAN. Do not use the reported Live View packet-to-output time as an
 end-to-end camera latency measurement.
+
+
+## Latency investigation and comparison
+
+Use the same camera, lighting, network and Discord settings for both runs. The
+following commands prompt for the router password; substitute your actual LAN
+addresses and SSID. Stop each run with Ctrl+C and restart the camera stream.
+
+```powershell
+.\.venv\Scripts\python.exe .\osmocam.py --network-mode lan --camera-ip 192.168.1.50 --ssid 'YOUR-ROUTER-SSID' --stream-mode rtmp --rtmp-address 192.168.1.10 --resolution 1080p --bitrate 6000 --vcam-resolution 1080p --fps 30 --report 5
+.\.venv\Scripts\python.exe .\osmocam.py --network-mode lan --camera-ip 192.168.1.50 --ssid 'YOUR-ROUTER-SSID' --stream-mode rtmp --rtmp-address 192.168.1.10 --resolution 1080p --bitrate 6000 --vcam-resolution 1080p --fps 30 --report 5 --rtmp-pipe-read1
+```
+
+For preview-only measurements add `--no-vcam` to each command; for Discord-only
+add `--preview-port 0`. Keep the same options for the comparison. Film a
+millisecond stopwatch alongside the display with a second camera; compare the
+physical stopwatch and the image in the same recorded frame. Repeat and report
+median and worst observed difference. The log averages decode time per demuxed
+packet and callback time per decoded frame since startup. The callback includes
+virtual-camera conversion and send, when enabled, and publication of the latest
+preview frame. It excludes browser JPEG encoding, downstream presentation, and
+all upstream buffering. It is not camera-to-display latency. Packet decode
+calls may yield zero or multiple frames, so the two averages are different units.
+
+A local synthetic test embeds monotonic timestamps in frames before H.264
+encoding and measures through the receiver callback:
+
+```powershell
+.\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10
+.\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10 --read1
+```
+
+It includes the synthetic encoder and local transport but excludes a real camera,
+network, virtual camera and display. Its mostly flat image is highly compressible,
+so actual bitrate differs greatly from the requested 6 Mbit/s. A timestamp may
+be delayed at the end when the source stops; the p95 includes this behavior.
+This benchmark does not prove a camera latency improvement.
+
+FFmpeg documents `rtmp_buffer` as a client playback buffer; its source sends the
+buffer-time message in the client play sequence, so its 3000 ms default is not
+evidence that this publishing listener holds three seconds. `fflags=nobuffer`
+reduces buffering during initial stream analysis; it can discard startup packets
+and is not assumed to reduce steady-state latency. The existing listener already
+uses limited probing and flushes MPEG-TS packets. The pipe normally uses Python's
+buffered `read`, which may wait to fill the requested size; `--rtmp-pipe-read1`
+asks for currently available bytes instead, retaining the validated default for
+comparison. It never discards compressed packets. MPEG-TS remuxing adds another
+format and pipe, but its contribution has not been isolated. Decoder reordering
+depends on the actual H.264 bitstream; forcing low-delay could mishandle B-frames,
+so it has not been enabled without evidence. Decode time can reveal a bottleneck;
+no GPU decoding is enabled.
+
+A local proof of concept opened an RTMP listener directly with PyAV and decoded
+an FFmpeg-published H.264 frame, demonstrating protocol support in this installed
+PyAV build. It is not integrated: reliable interruption of a blocked listener,
+shutdown, timeouts, version support and camera compatibility still require tests.
+MediaMTX and go2rtc can receive or route RTMP; neither is established to be faster
+for this camera, and an extra hop/client can add buffering. Compare them only
+with identical end-to-end measurements. Camera capture, encoding, B-frame
+reordering, Wi-Fi and firmware RTMP buffering remain unknown and could dominate
+latency; a fast receiver cannot remove a delay already present before publishing.
+The <200 ms preferred and <500 ms acceptable targets are not yet demonstrated.
+
+References: [FFmpeg protocol options](https://ffmpeg.org/ffmpeg-protocols.html),
+[FFmpeg protocol source](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/rtmpproto.c),
+[FFmpeg format options](https://ffmpeg.org/ffmpeg-formats.html),
+[MediaMTX RTMP features](https://mediamtx.org/docs/features/rtmp-specific-features),
+[go2rtc](https://github.com/AlexxIT/go2rtc).
