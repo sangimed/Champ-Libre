@@ -97,6 +97,7 @@ encoding and measures through the receiver callback:
 .\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10
 .\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10 --read1
 .\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10 --direct
+.\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10 --direct --nobuffer
 ```
 
 It includes the synthetic encoder and local transport but excludes a real camera,
@@ -109,7 +110,9 @@ FFmpeg documents `rtmp_buffer` as a client playback buffer; its source sends the
 buffer-time message in the client play sequence, so its 3000 ms default is not
 evidence that this publishing listener holds three seconds. `fflags=nobuffer`
 reduces buffering during initial stream analysis; it can discard startup packets
-and is not assumed to reduce steady-state latency. The existing listener already
+and is not assumed to reduce steady-state latency. Test it independently by adding
+`--rtmp-direct --rtmp-nobuffer`; the synthetic test lost startup frames, so it
+remains opt-in. The existing listener already
 uses limited probing and flushes MPEG-TS packets. The pipe normally uses Python's
 buffered `read`, which may wait to fill the requested size; `--rtmp-pipe-read1`
 asks for currently available bytes instead, retaining the validated default for

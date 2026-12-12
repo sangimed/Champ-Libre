@@ -17,6 +17,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--read1', action='store_true')
     parser.add_argument('--direct', action='store_true')
+    parser.add_argument('--nobuffer', action='store_true')
     parser.add_argument('--seconds', type=float, default=8)
     args = parser.parse_args()
     with socket.socket() as sock:
@@ -29,7 +30,7 @@ def main():
         delay = ((int(time.monotonic() * 1000) & 0xffffffff) - stamp) & 0xffffffff
         if delay < 60000:
             delays.append(delay)
-    receiver = Receiver('127.0.0.1', port, on_frame, pipe_read1=args.read1, direct=args.direct)
+    receiver = Receiver('127.0.0.1', port, on_frame, pipe_read1=args.read1, direct=args.direct, nobuffer=args.nobuffer)
     receiver.start()
     thread = threading.Thread(target=receiver.run, daemon=True)
     thread.start()

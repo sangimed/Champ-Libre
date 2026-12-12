@@ -77,12 +77,13 @@ class StreamControl:
 class Receiver:
     """Use FFmpeg's single-publisher RTMP listener and decode its video with PyAV."""
 
-    def __init__(self, address, port, on_frame, pipe_read1=False, direct=False):
+    def __init__(self, address, port, on_frame, pipe_read1=False, direct=False, nobuffer=False):
         self.url = f'rtmp://{address}:{port}/live/camera'
         self.address, self.port, self.direct = address, port, direct
         self.stopping = threading.Event()
         self.on_frame = on_frame
         self.pipe_read1 = pipe_read1
+        self.nobuffer = nobuffer
         self.decode_seconds = self.output_seconds = 0.0
         self.timed_packets = self.timed_frames = 0
         self.process = None
@@ -105,14 +106,17 @@ class Receiver:
         """Decode the remuxed stream; a stopped process unblocks the pipe."""
         try:
             if self.direct:
-                source = av.open(self.url, options={'listen': '1', 'probesize': '32768', 'analyzeduration': '0'}, timeout=(60, 3))
+                options = {'listen': '1', 'probesize': '32768', 'analyzeduration': '0'}
+                if self.nobuffer:
+                    options['fflags'] = 'nobuffer'
+                source = av.open(self.url, options=options, timeout=(60, 3))
             else:
                 source = av.open(_PipeReader(self.process.stdout, self.pipe_read1), format='mpegts', buffer_size=4096,
                                  options={'probesize': '32768', 'analyzeduration': '0'})
             with source as container:
                 stream = container.streams.video[0]
                 self.codec_name = stream.codec_context.name
-                log(f'RTMP incoming codec: {self.codec_name}')
+                log(f'RTMP incoming codec: {self.codec_name}; decoder reports B-frames: {stream.codec_context.has_b_frames}')
                 for packet in container.demux(stream):
                     if self.stopping.is_set():
                         break

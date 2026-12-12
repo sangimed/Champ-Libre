@@ -240,7 +240,8 @@ async def run_rtmp(args: argparse.Namespace) -> None:
                       (1920, 1080) if args.vcam_resolution == "1080p" else LIVE_VIEW_SIZE)
     receiver = rtmp.Receiver(str(args.rtmp_address), args.rtmp_port, outputs.on_frame,
                              pipe_read1=getattr(args, "rtmp_pipe_read1", False),
-                             direct=getattr(args, "rtmp_direct", False))
+                             direct=getattr(args, "rtmp_direct", False),
+                             nobuffer=getattr(args, "rtmp_nobuffer", False))
     link = ble.BleLink()
     control = None
     reader = None
@@ -461,6 +462,7 @@ def main() -> None:
     parser.add_argument("--bitrate", type=int, default=6000, help="requested RTMP video bitrate in kbit/s")
     parser.add_argument("--rtmp-address", type=ipaddress.IPv4Address, help="private IPv4 address of this computer for the RTMP listener")
     parser.add_argument("--rtmp-port", type=int, default=1935, help="RTMP listener port")
+    parser.add_argument("--rtmp-nobuffer", action="store_true", help="experiment: reduce direct demuxer startup buffering (requires --rtmp-direct)")
     parser.add_argument("--rtmp-direct", action="store_true", help="experiment: receive RTMP directly with PyAV")
     parser.add_argument("--rtmp-pipe-read1", action="store_true", help="experiment: return available pipe bytes without waiting for a full read")
     parser.add_argument("--rtmp-timeout", type=float, default=30, help="seconds to wait for the first decoded RTMP frame")
@@ -485,6 +487,8 @@ def main() -> None:
         parser.error("--preview-quality must be between 1 and 100")
     if args.fps <= 0 or args.report <= 0 or args.stall <= 0:
         parser.error("--fps, --report and --stall must be positive")
+    if args.rtmp_nobuffer and (args.stream_mode != "rtmp" or not args.rtmp_direct):
+        parser.error("--rtmp-nobuffer requires --stream-mode rtmp and --rtmp-direct")
     if args.stream_mode == "rtmp":
         private_nets = tuple(ipaddress.IPv4Network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
         if args.scan or args.network_mode != "lan" or not args.ssid or args.rtmp_address is None:

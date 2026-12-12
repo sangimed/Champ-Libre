@@ -83,6 +83,17 @@ class PipeReaderTests(unittest.TestCase):
 class DirectReceiverTests(unittest.TestCase):
     """Exercise the direct listener lifecycle without a physical camera."""
 
+    def test_nobuffer_is_only_passed_when_requested(self):
+        """Keep the demuxer flag independent from direct reception by default."""
+        from unittest.mock import patch
+        for enabled in (False, True):
+            receiver = rtmp.Receiver('127.0.0.1', 1935, lambda frame, timestamp: None,
+                                     direct=True, nobuffer=enabled)
+            with self.subTest(enabled=enabled), patch('camlink.rtmp.av.open', side_effect=ValueError) as open_input:
+                receiver.run()
+                options = open_input.call_args.kwargs['options']
+                self.assertEqual(options.get('fflags'), 'nobuffer' if enabled else None)
+
     def test_stop_interrupts_waiting_listener(self):
         """Stopping before publication releases the listener and its worker."""
         import socket
