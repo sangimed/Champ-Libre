@@ -80,6 +80,28 @@ class PipeReaderTests(unittest.TestCase):
         pipe.read.assert_called_once_with(4096)
 
 
+class DirectReceiverTests(unittest.TestCase):
+    """Exercise the direct listener lifecycle without a physical camera."""
+
+    def test_stop_interrupts_waiting_listener(self):
+        """Stopping before publication releases the listener and its worker."""
+        import socket
+        import threading
+        import time
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        receiver = rtmp.Receiver('127.0.0.1', port, lambda frame, timestamp: None, direct=True)
+        receiver.start()
+        worker = threading.Thread(target=receiver.run, daemon=True)
+        worker.start()
+        time.sleep(0.5)
+        receiver.stop()
+        worker.join(5)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(receiver.done.is_set())
+
+
 class RtmpCliTests(unittest.TestCase):
     """Validate opt-in RTMP arguments through the real command-line parser."""
 

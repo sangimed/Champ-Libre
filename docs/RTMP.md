@@ -96,6 +96,7 @@ encoding and measures through the receiver callback:
 ```powershell
 .\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10
 .\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10 --read1
+.\.venv\Scripts\python.exe .\tools\benchmark_rtmp.py --seconds 10 --direct
 ```
 
 It includes the synthetic encoder and local transport but excludes a real camera,
@@ -118,10 +119,12 @@ depends on the actual H.264 bitstream; forcing low-delay could mishandle B-frame
 so it has not been enabled without evidence. Decode time can reveal a bottleneck;
 no GPU decoding is enabled.
 
-A local proof of concept opened an RTMP listener directly with PyAV and decoded
-an FFmpeg-published H.264 frame, demonstrating protocol support in this installed
-PyAV build. It is not integrated: reliable interruption of a blocked listener,
-shutdown, timeouts, version support and camera compatibility still require tests.
+Use `--rtmp-direct` to try the experimental direct PyAV listener instead of
+the FFmpeg subprocess and MPEG-TS pipe. It supports interrupting a listener
+waiting for a publisher and has a three-second read timeout; PyAV builds may
+differ in protocol support. The default receiver remains available without this
+option. A short Action 4 test received 1080p30 without decoding errors; actual
+end-to-end latency still requires a visual measurement.
 MediaMTX and go2rtc can receive or route RTMP; neither is established to be faster
 for this camera, and an extra hop/client can add buffering. Compare them only
 with identical end-to-end measurements. Camera capture, encoding, B-frame

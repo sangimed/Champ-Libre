@@ -16,6 +16,7 @@ def main():
     """Publish real-time timestamped H.264 and report capture-to-callback delay."""
     parser = argparse.ArgumentParser()
     parser.add_argument('--read1', action='store_true')
+    parser.add_argument('--direct', action='store_true')
     parser.add_argument('--seconds', type=float, default=8)
     args = parser.parse_args()
     with socket.socket() as sock:
@@ -28,7 +29,7 @@ def main():
         delay = ((int(time.monotonic() * 1000) & 0xffffffff) - stamp) & 0xffffffff
         if delay < 60000:
             delays.append(delay)
-    receiver = Receiver('127.0.0.1', port, on_frame, pipe_read1=args.read1)
+    receiver = Receiver('127.0.0.1', port, on_frame, pipe_read1=args.read1, direct=args.direct)
     receiver.start()
     thread = threading.Thread(target=receiver.run, daemon=True)
     thread.start()
@@ -56,7 +57,7 @@ def main():
         thread.join(3)
     if not delays:
         raise SystemExit('No valid timestamped frames received')
-    print(f'mode={"read1" if args.read1 else "default"} frames={len(delays)} median_ms={np.median(delays):.1f} p95_ms={np.percentile(delays, 95):.1f} errors={receiver.errors}')
+    print(f'mode={"direct" if args.direct else "read1" if args.read1 else "default"} frames={len(delays)} median_ms={np.median(delays):.1f} p95_ms={np.percentile(delays, 95):.1f} errors={receiver.errors}')
     print('Includes synthetic publisher encoding; excludes physical camera, virtual camera and display.')
 
 

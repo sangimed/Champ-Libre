@@ -239,7 +239,8 @@ async def run_rtmp(args: argparse.Namespace) -> None:
     outputs = Outputs(not args.no_vcam, args.fps,
                       (1920, 1080) if args.vcam_resolution == "1080p" else LIVE_VIEW_SIZE)
     receiver = rtmp.Receiver(str(args.rtmp_address), args.rtmp_port, outputs.on_frame,
-                             pipe_read1=getattr(args, "rtmp_pipe_read1", False))
+                             pipe_read1=getattr(args, "rtmp_pipe_read1", False),
+                             direct=getattr(args, "rtmp_direct", False))
     link = ble.BleLink()
     control = None
     reader = None
@@ -251,7 +252,7 @@ async def run_rtmp(args: argparse.Namespace) -> None:
             preview = start_preview(outputs, args.preview_port, args.preview_quality)
         receiver.start()
         await asyncio.sleep(0.5)  # allow the listener to bind before the camera publishes
-        if receiver.process.poll() is not None:
+        if not getattr(args, "rtmp_direct", False) and receiver.process.poll() is not None:
             raise RuntimeError("FFmpeg RTMP listener failed to start; check the address and port")
         reader = threading.Thread(target=receiver.run, daemon=True, name="rtmp-reader")
         reader.start()
@@ -275,7 +276,7 @@ async def run_rtmp(args: argparse.Namespace) -> None:
             if receiver.last_frame and not first_frame:
                 first_frame = True
                 log(f"RTMP startup: {now - started:.1f} s from receiver launch to first decoded frame")
-            if receiver.done.is_set() or receiver.process.poll() is not None:
+            if receiver.done.is_set() or (not getattr(args, "rtmp_direct", False) and receiver.process.poll() is not None):
                 raise RuntimeError("RTMP receiver ended; check camera, firewall and FFmpeg compatibility")
             if link.disconnected.is_set():
                 raise RuntimeError("Bluetooth disconnected during RTMP streaming")
@@ -460,6 +461,7 @@ def main() -> None:
     parser.add_argument("--bitrate", type=int, default=6000, help="requested RTMP video bitrate in kbit/s")
     parser.add_argument("--rtmp-address", type=ipaddress.IPv4Address, help="private IPv4 address of this computer for the RTMP listener")
     parser.add_argument("--rtmp-port", type=int, default=1935, help="RTMP listener port")
+    parser.add_argument("--rtmp-direct", action="store_true", help="experiment: receive RTMP directly with PyAV")
     parser.add_argument("--rtmp-pipe-read1", action="store_true", help="experiment: return available pipe bytes without waiting for a full read")
     parser.add_argument("--rtmp-timeout", type=float, default=30, help="seconds to wait for the first decoded RTMP frame")
     parser.add_argument("--vcam-resolution", choices=("720p", "1080p"), default="720p", help="RTMP virtual camera output resolution")

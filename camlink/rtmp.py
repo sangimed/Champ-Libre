@@ -5,6 +5,7 @@ Protocol: https://github.com/KonradIT/osmosis/blob/0de3bfc763360c8d03ad202e32fc6
 from __future__ import annotations
 
 import struct
+import socket
 import subprocess
 import threading
 import time
@@ -76,8 +77,10 @@ class StreamControl:
 class Receiver:
     """Use FFmpeg's single-publisher RTMP listener and decode its video with PyAV."""
 
-    def __init__(self, address, port, on_frame, pipe_read1=False):
+    def __init__(self, address, port, on_frame, pipe_read1=False, direct=False):
         self.url = f'rtmp://{address}:{port}/live/camera'
+        self.address, self.port, self.direct = address, port, direct
+        self.stopping = threading.Event()
         self.on_frame = on_frame
         self.pipe_read1 = pipe_read1
         self.decode_seconds = self.output_seconds = 0.0
@@ -90,6 +93,8 @@ class Receiver:
 
     def start(self):
         """Start the listener, binding only the explicitly selected interface."""
+        if self.direct:
+            return
         self.process = subprocess.Popen(
             ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-probesize', '32768', '-analyzeduration', '0', '-listen', '1', '-i', self.url,
              '-map', '0:v:0', '-c:v', 'copy', '-flush_packets', '1', '-muxdelay', '0', '-f', 'mpegts', 'pipe:1'],
@@ -99,12 +104,18 @@ class Receiver:
     def run(self):
         """Decode the remuxed stream; a stopped process unblocks the pipe."""
         try:
-            with av.open(_PipeReader(self.process.stdout, self.pipe_read1), format='mpegts', buffer_size=4096,
-                         options={'probesize': '32768', 'analyzeduration': '0'}) as container:
+            if self.direct:
+                source = av.open(self.url, options={'listen': '1', 'probesize': '32768', 'analyzeduration': '0'}, timeout=(60, 3))
+            else:
+                source = av.open(_PipeReader(self.process.stdout, self.pipe_read1), format='mpegts', buffer_size=4096,
+                                 options={'probesize': '32768', 'analyzeduration': '0'})
+            with source as container:
                 stream = container.streams.video[0]
                 self.codec_name = stream.codec_context.name
                 log(f'RTMP incoming codec: {self.codec_name}')
                 for packet in container.demux(stream):
+                    if self.stopping.is_set():
+                        break
                     self.bytes += packet.size
                     started = time.perf_counter()
                     try:
@@ -123,13 +134,23 @@ class Receiver:
                         self.output_seconds += time.perf_counter() - started
                         self.timed_frames += 1
         except (av.error.FFmpegError, OSError, IndexError, ValueError):
-            if self.process.poll() is None:
+            if not self.stopping.is_set() and (self.direct or self.process.poll() is None):
                 log('RTMP video input ended or could not be decoded')
         finally:
             self.done.set()
 
     def stop(self):
         """Terminate and reap FFmpeg, releasing its listener and pipe."""
+        self.stopping.set()
+        if self.direct:
+            # Wake a listener still waiting for its first publisher. An established
+            # connection is released by camera shutdown or PyAV's read timeout.
+            try:
+                with socket.create_connection((self.address, self.port), timeout=1):
+                    pass
+            except OSError:
+                pass
+            return
         if self.process is None:
             return
         if self.process.poll() is None:
