@@ -6,3 +6,11 @@ venv/
 *.h264
 vcam_frame.jpg
 cameras.json
+
+# Impeccable local configuration, engines, and audit evidence
+/.impeccable/config.local.json
+/.impeccable/hook.cache.json
+/.impeccable/hook.pending.json
+/.impeccable/audit-evidence/
+/.agents/skills/impeccable/scripts/bin/
+/.github/skills/impeccable/scripts/bin/
