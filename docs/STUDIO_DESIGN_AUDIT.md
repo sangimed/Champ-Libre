@@ -52,9 +52,11 @@ The real loopback Studio server rendered idle with a synthetic saved LAN profile
 
 ## Integration and reproducibility
 
+The audit used a local Impeccable 4.13.11 installation. Install that skill locally to rerun the launcher commands below.
+
 - Both installed skill copies report Impeccable 4.13.11. Their scripts and checksum manifests match and pin engine 0.1.46. Harness-specific skill and reference text uses the corresponding launcher path and command syntax. A fresh Windows cache downloaded the x64 engine successfully and its SHA-256 matched the vendored manifest. Both Windows launchers and both POSIX launchers under Git Bash reported the expected version. Native macOS and Linux were outside this check.
 - `doctor --json` returned no findings and found the rule registry. `hooks status` reported Codex and GitHub wiring with defaults and no detector overrides. The Windows Codex hook handled a synthetic edit event and returned a finding. The two shell hook commands ran under Git Bash. Host-level Codex trust and Copilot activation were outside this check.
-- The POSIX hooks invoke the launchers with `sh` so they work with files introduced from a Windows checkout regardless of executable bits. Git attributes pin those extensionless scripts to LF. The repository excludes both vendored engine directories, local hook cache and pending state, local config, and browser evidence. Shared configuration and design context remain eligible for version control. Studio uses Impeccable's default code-led Operate workflow.
+- The local POSIX hooks invoke the launchers with `sh` so they also work without executable bits. The audit checkout uses `.git/info/exclude` for the local skills, hooks, hook state, private config, and browser evidence. Studio uses Impeccable's default code-led Operate workflow.
 - All 34 Python tests passed with `.venv/Scripts/python -m unittest discover -s tests`. `node --check camlink/studio/studio.js` and `git diff --check` passed. Only integration files and this report were edited.
 
 To reproduce the rendered idle captures, start Studio on a loopback port with demo settings, then run `impeccable shot` and `impeccable detect` against its URL. The Windows setup below matches the audit without using a real profile or registry. Run the server command from the repository root in one terminal.
