@@ -6,7 +6,7 @@ dependencies into it.
 
 ```powershell
 py -3.12 -m venv .venv-windows-build
-.\.venv-windows-build\Scripts\python.exe -m pip install -r requirements.txt "PyInstaller>=6.11,<7"
+.\.venv-windows-build\Scripts\python.exe -m pip install "PyInstaller>=6.11,<7"
 .\tools\windows\build.ps1 -Python .\.venv-windows-build\Scripts\python.exe -InnoCompiler "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 ```
 
@@ -20,7 +20,10 @@ Pass the actual path to `ISCC.exe` if Inno Setup is installed somewhere else. Bu
   registers the uninstaller. Personal settings and vault credentials stay in their per-user stores
   after uninstall.
 
-Both builds bundle Python and the Python runtime dependencies. OBS Virtual Camera and the FFmpeg
-command-line executable are separate prerequisites for optional virtual-camera and RTMP features.
-The build produces unsigned executables. See [NOTICE.md](../NOTICE.md) for bundled dependency
-licenses and redistribution requirements.
+Both EXEs include CPython and pip. On first launch, the app installs the application dependencies
+from PyPI into a per-user cache. The build resolves Windows wheels, records their versions and
+SHA-256 digests, and includes only the lock file in the release payload. Build and first launch
+require internet access. Subsequent launches reuse the cached dependencies.
+
+OBS Virtual Camera and the FFmpeg command-line executable are separate prerequisites for optional
+virtual-camera and RTMP features. The build produces unsigned executables.

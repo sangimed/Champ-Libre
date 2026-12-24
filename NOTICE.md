@@ -61,3 +61,8 @@ OsmoCam's own code is MIT. It uses pyvirtualcam (GPL-2.0) as a separately instal
 the OBS Virtual Camera (Windows, macOS) or a v4l2loopback device (Linux). If you build a single bundled
 executable that includes pyvirtualcam, that bundle as a whole must be distributed under the terms of the
 GPL-2.0. OBS Studio (GPL-2.0) and v4l2loopback (GPL-2.0) are installed separately by the user.
+
+The Windows releases include the CPython embeddable distribution, pip and the PyInstaller
+bootloader. Python and pip include their license notices, and the PyInstaller bootloader is used
+under its distribution exception. Runtime packages from `requirements.txt`, including PyAV and
+pyvirtualcam, are installed separately from PyPI on first launch.

@@ -20,17 +20,16 @@ try {
     $portableExe = Join-Path $output "$portableName.exe"
     $setupExe = Join-Path $output "OsmoCam-$version-Windows-x64-Setup.exe"
     New-Item -ItemType Directory -Force -Path $output, $work | Out-Null
+    $stage = Join-Path $work ([Guid]::NewGuid().ToString('N'))
+    $runtime = Join-Path $stage 'runtime'
+    New-Item -ItemType Directory -Path $runtime | Out-Null
+    & $Python (Join-Path $PSScriptRoot 'prepare_payload.py') $work $runtime
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the Windows runtime.' }
 
     & $Python -m PyInstaller --noconfirm --clean --onefile --console --noupx `
         --name $portableName --distpath $output --workpath $work --specpath $work `
-        --additional-hooks-dir (Join-Path $PSScriptRoot 'hooks') `
-        --paths $root --add-data "${root}\camlink\studio:camlink/studio" `
+        --paths $root --add-data "${runtime}:runtime" `
         --add-data "${root}\LICENSE:." --add-data "${root}\NOTICE.md:." `
-        --recursive-copy-metadata bleak --recursive-copy-metadata keyring `
-        --copy-metadata av --copy-metadata numpy --copy-metadata pillow --copy-metadata pyvirtualcam `
-        --hidden-import bleak.backends.winrt.client --hidden-import bleak.backends.winrt.scanner `
-        --hidden-import keyring.backends.Windows --collect-submodules win32ctypes.core.ctypes `
-        --collect-submodules pyvirtualcam `
         (Join-Path $PSScriptRoot 'launch_studio.py')
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed.' }
 

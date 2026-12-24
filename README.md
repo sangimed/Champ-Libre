@@ -2,7 +2,7 @@
 
 # OsmoCam
 
-[![Latest release](https://img.shields.io/github/v/release/luisreysan/osmocam?style=for-the-badge&logo=github&logoColor=white&label=release&color=0a6fd1)](https://github.com/luisreysan/osmocam/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/sangimed/osmocam?style=for-the-badge&logo=github&logoColor=white&label=release&color=0a6fd1)](https://github.com/sangimed/osmocam/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7a5cff?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
 [![Windows · macOS · Linux](https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2d333b?style=for-the-badge)](#requirements)
 [![Python 3.10–3.14](https://img.shields.io/badge/python-3.10%E2%80%933.14-3776ab?style=for-the-badge&logo=python&logoColor=white)](#requirements)
@@ -133,10 +133,11 @@ app at a time).
 
 ### Windows
 
-If your download includes Windows x64 binaries, double-click **OsmoCam-…-Portable.exe** to open
-Studio without installing it. Run **OsmoCam-…-Setup.exe** to install it for your Windows account and
-add a Start menu shortcut. Both include Python and open Studio in your browser. The portable copy
-and the installed copy use the same per-user settings.
+Download the Windows x64 executables from the [latest release](https://github.com/sangimed/osmocam/releases/latest).
+Double-click **OsmoCam-…-Portable.exe** to open Studio without running an installer, or run
+**OsmoCam-…-Setup.exe** to add it to your Windows account and Start menu. Both include Python and
+open Studio in your browser. The first launch needs internet access to install the versioned
+dependencies from PyPI. Both copies use the same per-user settings and dependency cache.
 
 In Studio, select **Scan**, choose your camera, then select **Start stream**. Install OBS Studio if
 you want virtual camera output, and FFmpeg on PATH if you want to use RTMP. The browser preview
@@ -149,7 +150,7 @@ To build the two Windows binaries from source, see [Windows packaging](docs/WIND
 
 1. Install **Python 3.14** from <https://www.python.org/downloads/windows/>.
 2. Install [OBS Studio](https://obsproject.com/). OBS does not need to be open while OsmoCam runs.
-3. Download the [latest release](https://github.com/luisreysan/osmocam/releases/latest)
+3. Download the [latest release](https://github.com/sangimed/osmocam/releases/latest)
    (**Source code (zip)**) and extract it.
 4. Double-click **`osmocam.bat`**. The first run takes a minute: it creates a private Python environment
    and installs the requirements.
@@ -169,7 +170,7 @@ Stop with **Ctrl+C** in the console window: the PC's Wi-Fi goes back to the netw
    3. macOS asks to allow OBS's **system extension**: open System Settings > Privacy & Security and
       click **Allow** for OBS. Restart the Mac if macOS asks you to.
    4. Click **Stop Virtual Camera** and quit OBS. It does not need to be open while OsmoCam runs.
-3. Download the [latest release](https://github.com/luisreysan/osmocam/releases/latest)
+3. Download the [latest release](https://github.com/sangimed/osmocam/releases/latest)
    (**Source code (zip)**). Safari unzips it in your Downloads folder.
 4. Open **Terminal** (press Cmd+Space, type `Terminal`, press Return). Type `cd ` (with a space at the
    end), drag the unzipped folder onto the Terminal window, and press Return. Then run:
@@ -200,7 +201,7 @@ and run `sh osmocam.sh`: nothing is installed again.
    sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label="OsmoCam"
    ```
    `exclusive_caps=1` lets Chrome and other browsers see it. The `modprobe` lasts until you restart.
-3. Download the [latest release](https://github.com/luisreysan/osmocam/releases/latest)
+3. Download the [latest release](https://github.com/sangimed/osmocam/releases/latest)
    (**Source code (tar.gz)** or **(zip)**) and extract it.
 4. In a terminal in that folder, run `sh osmocam.sh` (or `./osmocam.sh`). The first run takes a minute:
    it creates a private Python environment and installs the requirements.
