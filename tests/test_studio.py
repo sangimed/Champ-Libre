@@ -72,6 +72,37 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(profile.load(), {"ssid": "Camera Studio", "password_saved": True})
             self.assertNotIn("do-not-store", profile.path.read_text(encoding="utf-8"))
 
+    async def test_report_does_not_share_free_form_diagnostics(self):
+        studio = self.studio_with_saved_password()
+        studio.app.run.side_effect = TimeoutError("Cannot reach 192.168.1.50 on Private-network")
+        studio.checks = {"bluetooth": {"status": "warning", "message": "Private device name"}}
+        studio.command("start", {"network": "lan", "ssid": "Private-network", "password": "Secret-pass"})
+        with patch("camlink.studio_profile.system_vault"):
+            with self.assertRaises(TimeoutError):
+                await studio.task
+        studio.report("unexpected-camera-string", 25, 4, interface="Private-interface")
+        report = studio.diagnostic_report()["report"]
+        self.assertIn("Video session timed out.", report)
+        self.assertIn("Bluetooth: warning", report)
+        for value in ("192.168.1.50", "Private-", "Secret-pass", "unexpected-camera-string"):
+            self.assertNotIn(value, report)
+
+    async def test_preflight_checks_only_selected_requirements(self):
+        studio = self.studio_with_saved_password()
+        studio.direct_available = False
+        studio.checks = {"bluetooth": {"status": "ok", "message": "Bluetooth detected."},
+                         "wifi": {"status": "warning", "message": "Wi-Fi unavailable."},
+                         "virtual_camera": {"status": "warning", "message": "Enable the virtual camera."}}
+        lan = {"network": "lan", "virtual_camera": False}
+        self.assertEqual(studio.preflight(lan)["checks"][0]["status"], "ok")
+        self.assertEqual(studio.preflight(dict(lan, virtual_camera=True))["checks"],
+                         [{"status": "warning", "message": "Enable the virtual camera."}])
+        self.assertEqual(studio.preflight({"virtual_camera": False})["checks"][0]["status"], "error")
+        with patch("camlink.studio_server.shutil.which", return_value=None):
+            rtmp = dict(lan, mode="rtmp", ssid="Studio", rtmp_address="192.168.1.2")
+            self.assertIn("FFmpeg", studio.preflight(rtmp)["checks"][0]["message"])
+        studio.app.run.assert_not_awaited()
+
     async def test_legacy_camera_profile_survives_switch_and_restart(self):
         studio = self.studio_with_saved_password()
         profile = studio.profile
@@ -159,6 +190,7 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
         try:
             self.assertEqual((await call("/api/start", {}))[0], 403)
             self.assertEqual((await call("/api/check", {}))[0], 403)
+            self.assertEqual((await call("/api/preflight", {}))[0], 403)
             checks = {"bluetooth": {"status": "ok", "message": "Adapter detected."}}
             with patch("camlink.studio_server.check_system", return_value=checks):
                 self.assertEqual((await call("/api/check", {}, headers))[0], 202)
@@ -168,6 +200,13 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(state["checking"])
             self.assertEqual(state["phase"], "idle")
             self.assertEqual((await call("/api/state", headers={"Host": "example.org"}))[0], 403)
+            status, preflight = await call("/api/preflight", {"network": "lan", "virtual_camera": False}, headers)
+            self.assertEqual(status, 200)
+            self.assertEqual(preflight["checks"][0]["status"], "ok")
+            status, preflight = await call("/api/preflight", {"network": "lan", "camera_ip": "bad"}, headers)
+            self.assertEqual(status, 200)
+            self.assertEqual(preflight["checks"][0]["status"], "error")
+            self.assertIsNone(studio.task)
             self.assertEqual((await call("/api/start", {"network": "lan", "camera_ip": "bad"}, headers))[0], 400)
             self.assertEqual((await call("/api/start", {"virtual_camera": False}, headers))[0], 202)
             await asyncio.wait_for(preview_ready.wait(), timeout=3)
@@ -177,9 +216,17 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(state["telemetry"]["latency_ms"], 12.5)
             self.assertEqual(state["telemetry"]["decode_errors"], 2)
             self.assertEqual(state["virtual_camera"], "disabled")
+            self.assertFalse(state["stream_interrupted"])
+            status, report = await call("/api/diagnostic-report")
+            self.assertEqual(status, 200)
+            self.assertIn("Decode errors: 2", report["report"])
             status, first_chunk = await call("/preview.mjpg", raw=True)
             self.assertEqual(status, 200)
             self.assertTrue(first_chunk.startswith(b"--frame\r\nContent-Type: image/jpeg\r\n"))
+            studio.outputs.last_image -= 4
+            _, state = await call("/api/state")
+            self.assertTrue(state["stream_interrupted"])
+            self.assertFalse(state["preview"])
             self.assertEqual((await call("/api/stop", {}, headers))[0], 202)
             self.assertEqual((await call("/api/state"))[1]["phase"], "stopping")
             self.assertEqual((await call("/api/start", {}, headers))[0], 409)
@@ -187,6 +234,7 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await studio.task
             self.assertEqual((await call("/api/state"))[1]["phase"], "idle")
+            self.assertIn("Decode errors: 2", (await call("/api/diagnostic-report"))[1]["report"])
             self.assertEqual((await call("/api/quit", {}, headers))[0], 202)
             await asyncio.wait_for(studio.close_requested.wait(), timeout=1)
         finally:

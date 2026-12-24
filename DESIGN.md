@@ -58,3 +58,5 @@ Keep preview and operational status prominent. Retain accessible labels and visi
 ## Design review
 
 Design Slop Cop flags the dark palette on the Studio preview. The palette is intentional for the video monitor and matches the surrounding controls. Keep the dark surfaces and preserve legibility for text, controls and status.
+
+The Studio follow-up scan returned 7/100 (Low slop). The dark palette was the only flagged pattern and was reviewed as intentional.

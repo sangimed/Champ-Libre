@@ -7,7 +7,7 @@ const { join } = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
 
-test("Studio restores a camera absent from the initial list and keeps manual changes", async () => {
+test("Studio preserves camera selection and keeps preview recovery separate from stream recovery", async () => {
   class Option {
     constructor(text, value) { Object.assign(this, { text, value }); }
   }
@@ -22,19 +22,24 @@ test("Studio restores a camera absent from the initial list and keeps manual cha
     replaceChildren(...options) { this.options = options; },
   };
   const element = () => ({
-    value: "", dataset: {}, addEventListener() {}, removeAttribute() {}, querySelectorAll: () => [],
+    value: "", dataset: {}, naturalWidth: 0,
+    addEventListener(name, callback) { this[name] = callback; },
+    hasAttribute(name) { return Object.hasOwn(this, name); },
+    removeAttribute(name) { delete this[name]; this.naturalWidth = 0; },
+    querySelectorAll: () => [],
     querySelector: () => null,
   });
   const form = element();
   form.addEventListener = (name, fn) => { form[name] = fn; };
   form.elements = new Proxy({ address }, { get: (fields, name) => fields[name] ??= element() });
   const state = { phase: "idle", settings: { address: "B" }, cameras: [{ address: "A" }] };
+  const elements = { "session-form": form };
   let nextPoll;
   const context = {
     Option, AbortController,
     document: {
       ...element(), documentElement: element(),
-      getElementById: id => id === "session-form" ? form : element(),
+      getElementById: id => elements[id] ??= element(),
     },
     window: { setTimeout(fn) { nextPoll = fn; }, clearTimeout() {} },
     fetch: async () => ({ ok: true, json: async () => state }),
@@ -63,4 +68,49 @@ test("Studio restores a camera absent from the initial list and keeps manual cha
   assert.equal(form.elements.ssid.value, "");
   assert.equal(form.elements.mode.value, "liveview");
   assert.equal(form.elements.virtual_camera.checked, true);
+
+  state.phase = "live";
+  state.preview = true;
+  state.message = "Receiving video.";
+  state.virtual_camera = "unavailable";
+  await nextPoll();
+  const image = elements["preview-image"];
+  const retry = elements["monitor-retry-button"];
+  const announcement = elements["preview-status"];
+  assert.equal(image.src, "/preview.mjpg");
+  assert.equal(image.hidden, true, "wait for the first preview frame");
+  assert.match(elements["status-message"].textContent, /Virtual camera unavailable/);
+  image.naturalWidth = 1920;
+  image.load();
+  assert.equal(image.hidden, false);
+
+  image.error();
+  assert.equal(retry.hidden, false);
+  assert.equal(retry.textContent, "Retry preview");
+  assert.match(announcement.textContent, /Preview lost/);
+  await nextPoll();
+  assert.equal(image.hasAttribute("src"), false, "wait before the automatic retry");
+  retry.click();
+  assert.equal(image.src, "/preview.mjpg");
+  image.naturalWidth = 1920;
+  image.load();
+  assert.equal(retry.hidden, true);
+  assert.equal(announcement.textContent, "Preview restored.");
+  await nextPoll();
+  assert.equal(announcement.textContent, "Preview restored.");
+
+  state.phase = "starting";
+  state.preview = false;
+  state.stream_interrupted = true;
+  await nextPoll();
+  assert.equal(elements["phase-label"].textContent, "Video interrupted");
+  assert.equal(elements["preview-title"].textContent, "Camera video interrupted");
+  assert.equal(announcement.textContent, "");
+  state.phase = "error";
+  await nextPoll();
+  assert.equal(retry.hidden, false);
+  assert.equal(retry.textContent, "Retry stream");
+  form.requestSubmit = (button) => { form.submitter = button; };
+  retry.click();
+  assert.equal(form.submitter, elements["start-button"]);
 });

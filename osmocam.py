@@ -33,7 +33,7 @@ import av
 import numpy as np
 from bleak.exc import BleakError
 
-from camlink import ble, datalink, models, wifi, rtmp
+from camlink import __version__, ble, datalink, models, wifi, rtmp
 from camlink.registry import DEFAULT_TRANSPORT, CameraRegistry, other_transport
 from camlink.util import fine_timer, log
 from camlink.video import VideoDecoder
@@ -495,6 +495,7 @@ async def run(args: argparse.Namespace, monitor=None) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", action="version", version=f"OsmoCam {__version__}")
     parser.add_argument("--no-vcam", action="store_true", help="don't send the picture to the virtual camera")
     parser.add_argument("--preview-port", type=int, default=8090, help="port of the preview page (0 = off)")
     parser.add_argument("--preview-quality", type=int, default=80, help="preview JPEG quality (1-100; default: 80)")

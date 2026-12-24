@@ -69,10 +69,13 @@ unlock the credential store and start the stream again.
 Starting a stream saves a separate profile for the selected camera. Choose a
 camera to restore its stream mode, network and output settings. **Default camera**
 has its own profile. Cameras on the same Wi-Fi network share one vault entry.
+Use **Save profile** or **Delete profile** to manage these settings while idle.
+Deleting a profile leaves the shared Wi-Fi credential in the system vault.
 
 Open **System checks** to review Bluetooth, Wi-Fi, FFmpeg and virtual camera
 availability. The summary counts warnings for your current settings. Use
-**Check again** after changing your setup. These checks do not start a stream.
+**Check again** after changing your setup. Use **Check setup** in the session
+form to check the requirements for the selected mode before starting.
 
 While streaming, open **Stream quality** for session totals. Live View also
 shows median latency from the first packet to video output. Queue drops count
@@ -80,6 +83,9 @@ frames discarded by the decoder queue. RTMP reports decode errors only.
 
 Enable **Virtual camera** to use the feed in compatible apps, or watch it in the
 Studio preview. **Stop** ends the stream and **Quit Studio** closes the app.
+Use **Retry preview** if the browser loses the image during an active session.
+Use **Copy diagnostic report** in **Session log** to share session status and
+metrics. The report excludes Wi-Fi credentials, network identifiers and raw logs.
 
 Live View reconnects after 3 seconds without video packets or decoded frames
 by default. While packets are arriving, it allows at least 10 seconds for the
@@ -126,6 +132,20 @@ Before you start: turn the camera on and close the DJI Mimo app on your phone (t
 app at a time).
 
 ### Windows
+
+If your download includes Windows x64 binaries, double-click **OsmoCam-…-Portable.exe** to open
+Studio without installing it. Run **OsmoCam-…-Setup.exe** to install it for your Windows account and
+add a Start menu shortcut. Both include Python and open Studio in your browser. The portable copy
+and the installed copy use the same per-user settings.
+
+In Studio, select **Scan**, choose your camera, then select **Start stream**. Install OBS Studio if
+you want virtual camera output, and FFmpeg on PATH if you want to use RTMP. The browser preview
+works with Live View without either tool. End the session with **Stop** and close the app with
+**Quit Studio**.
+
+To build the two Windows binaries from source, see [Windows packaging](docs/WINDOWS_PACKAGING.md).
+
+#### Run from source
 
 1. Install **Python 3.14** from <https://www.python.org/downloads/windows/>.
 2. Install [OBS Studio](https://obsproject.com/). OBS does not need to be open while OsmoCam runs.

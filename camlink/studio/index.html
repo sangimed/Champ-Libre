@@ -7,6 +7,8 @@
     <title>OsmoCam Studio</title>
     <link rel="stylesheet" href="/studio.css">
     <script defer src="/studio.js"></script>
+    <script defer src="/profiles.js"></script>
+    <script defer src="/studio-diagnostics.js"></script>
   </head>
   <body>
     <header class="topbar">
@@ -30,6 +32,7 @@
             <a class="settings-link" href="#session-title">Settings</a>
           </div>
           <p id="status-message" role="status" tabindex="-1">Ready to start a session.</p>
+          <p id="preview-status" class="sr-only" role="status"></p>
         </header>
 
         <section class="preview-panel" aria-label="Camera preview">
@@ -58,6 +61,7 @@
                   <span class="preview-mark" aria-hidden="true"><span></span></span>
                   <h2 id="preview-title">Waiting for video</h2>
                   <p id="preview-description">Turn on the camera, configure the session, and start the stream.</p>
+                  <button type="button" class="button button-secondary" id="monitor-retry-button" hidden>Retry preview</button>
                 </div>
               </div>
             </div>
@@ -107,6 +111,9 @@
         <details class="diagnostics">
           <summary><span class="terminal-icon" aria-hidden="true">&gt;_</span> Session log</summary>
           <pre id="session-logs" tabindex="0" aria-label="Diagnostic messages">Session events will appear here.</pre>
+          <button type="button" class="text-button" id="copy-report-button">Copy diagnostic report</button>
+          <p id="report-status" class="field-hint" role="status"></p>
+          <textarea id="report-output" aria-label="Diagnostic report" rows="8" readonly hidden></textarea>
         </details>
       </section>
 
@@ -126,6 +133,11 @@
               <button type="button" class="button button-secondary" id="scan-button" disabled>Scan</button>
             </div>
             <p class="field-hint" id="profile-hint">Starting a stream saves settings for this camera.</p>
+            <div class="profile-actions">
+              <button type="button" class="text-button" id="save-profile-button" disabled>Save profile</button>
+              <button type="button" class="text-button" id="delete-profile-button" hidden>Delete profile</button>
+            </div>
+            <p id="profile-message" class="field-hint" role="status" hidden></p>
           </fieldset>
 
           <fieldset class="control-group">
@@ -211,6 +223,11 @@
               <input class="switch" type="checkbox" name="virtual_camera" checked>
             </label>
           </fieldset>
+
+          <div class="preflight">
+            <button type="button" class="text-button" id="preflight-button" disabled>Check setup</button>
+            <ul id="preflight-result" class="field-hint" aria-live="polite" hidden></ul>
+          </div>
 
           <footer class="session-actions">
             <p id="action-error" class="action-error" role="alert" hidden></p>
