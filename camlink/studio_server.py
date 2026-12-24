@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import ble, wifi
+from .diagnostics import check_system
 from .lan_discovery import PRIVATE_LANS, find_camera
 from .registry import CameraRegistry
 from .studio_profile import StudioProfile
@@ -34,7 +35,11 @@ STATIC = {
 }
 
 
-def session_args(app, data):
+def has_saved_password(profiles, ssid):
+    return any(item.get("password_saved") and item.get("ssid") == ssid for item in profiles.values())
+
+
+def session_args(app, data, profiles=None):
     def field(name, default=""):
         value = data.get(name, default)
         if not isinstance(value, str) or len(value) > 160 or any(ord(char) < 32 for char in value):
@@ -73,7 +78,8 @@ def session_args(app, data):
         args.camera_ip = str(address("camera_ip", "the camera")) if field("camera_ip").strip() else None
         args.ssid = field("ssid") or None
         if args.ssid is not None:
-            args.password = field("password", os.environ.get("OSMOCAM_WIFI_PASSWORD", ""))
+            reuse = data.get("remember_password", True) and has_saved_password(profiles or {}, args.ssid)
+            args.password = field("password", "" if reuse else os.environ.get("OSMOCAM_WIFI_PASSWORD", ""))
             if len(args.ssid.encode("utf-8")) > 32 or len(args.password.encode("utf-8")) > 63:
                 raise ValueError("Wi-Fi names allow up to 32 bytes and passwords up to 63 bytes.")
     if mode == "rtmp":
@@ -101,10 +107,14 @@ class Studio(logging.Handler):
         self.loop = asyncio.get_running_loop()
         self.lock = threading.RLock()
         self.logs = deque(maxlen=150)
-        saved = CameraRegistry().last_used()
+        registry = CameraRegistry()
+        saved = registry.last_used()
         self.cameras = [camera_summary(saved)] if saved else []
         self.profile = profile or StudioProfile()
-        self.settings = self.profile.load()
+        self.settings, self.profiles = self.profile.load_all()
+        for address in self.profiles:
+            if address and address != (saved or {}).get("address"):
+                self.cameras.append(camera_summary(registry.get(address) or {"address": address}))
         self.detected_ip = (saved or {}).get("host") or ""
         self.detected_camera = (saved or {}).get("address") or ""
         self.outputs = None
@@ -116,6 +126,8 @@ class Studio(logging.Handler):
         self.secret = ""
         self.closing = False
         self.close_requested = asyncio.Event()
+        self.check_task = None
+        self.checks = {}
         self.direct_available = True
         if sys.platform == "win32":
             try:
@@ -130,9 +142,20 @@ class Studio(logging.Handler):
     def redact(self, message):
         return message.replace(self.secret, "[redacted]") if self.secret else message
 
-    def report(self, codec, fps, mbps):
+    async def refresh_checks(self):
+        try:
+            results = await asyncio.to_thread(check_system)
+        except Exception:
+            results = {}
         with self.lock:
-            self.telemetry = {"codec": codec, "fps": round(fps, 1), "mbps": round(mbps, 1)}
+            self.checks = results
+            wifi_status = results.get("wifi", {}).get("status")
+            if sys.platform == "win32" and wifi_status in ("ok", "warning"):
+                self.direct_available = wifi_status == "ok"
+
+    def report(self, codec, fps, mbps, **metrics):
+        with self.lock:
+            self.telemetry = {"codec": codec, "fps": round(fps, 1), "mbps": round(mbps, 1), **metrics}
 
     async def resolve_camera(self, link, local_ip=""):
         with self.lock:
@@ -169,8 +192,9 @@ class Studio(logging.Handler):
                         message = "Video interrupted. Waiting for new frames."
             return {"phase": phase, "message": message, "preview": preview, "virtual_camera": virtual,
                     "direct_available": self.direct_available,
+                    "checks": self.checks, "checking": bool(self.check_task and not self.check_task.done()),
                     "automatic_discovery": sys.platform == "win32",
-                    "settings": dict(self.settings), "detected_ip": self.detected_ip,
+                    "settings": dict(self.settings), "profiles": dict(self.profiles), "detected_ip": self.detected_ip,
                     "detected_camera": self.detected_camera,
                     "telemetry": telemetry, "logs": list(self.logs), "cameras": list(self.cameras)}
 
@@ -179,6 +203,10 @@ class Studio(logging.Handler):
         with self.lock:
             if self.closing:
                 raise RuntimeError("OsmoCam Studio is closing.")
+            if name == "check":
+                if not self.check_task or self.check_task.done():
+                    self.check_task = self.loop.create_task(self.refresh_checks())
+                return
             if name == "quit":
                 self.closing = True
                 return
@@ -190,7 +218,7 @@ class Studio(logging.Handler):
             if self.task:
                 raise RuntimeError("Wait for the current operation to finish.")
             if name == "start":
-                args = session_args(self.app, data)
+                args = session_args(self.app, data, self.profiles)
                 remember = data.get("remember_password", True)
                 if type(remember) is not bool:
                     raise ValueError("Invalid password storage setting.")
@@ -210,7 +238,8 @@ class Studio(logging.Handler):
         self.command(name, data)
 
     async def run_session(self, args, data, remember):
-        previous = self.settings
+        profiles = dict(self.profiles)
+        previous = profiles.get(args.address or "", {})
         settings = {
             "mode": args.stream_mode, "network": args.network_mode, "address": args.address or "",
             "interface": args.interface or "", "camera_ip": args.camera_ip or "",
@@ -227,31 +256,41 @@ class Studio(logging.Handler):
                 if name in previous:
                     settings[name] = previous[name]
         if args.ssid:
-            supplied = bool(args.password)
+            supplied = "password" in data and bool(args.password)
+            saved = has_saved_password(profiles, args.ssid)
             try:
-                if remember and not supplied:
+                if remember and not args.password:
                     args.password = await asyncio.to_thread(self.profile.password, args.ssid) or ""
-                    if not args.password and previous.get("password_saved") and previous.get("ssid") == args.ssid:
+                    if not args.password and saved:
                         raise RuntimeError("The saved Wi-Fi password is unavailable.")
+                    settings["password_saved"] = bool(args.password)
                 with self.lock:
                     self.secret = args.password or ""
                 if supplied or not remember:
                     await self.app.finish_thread_call(
                         self.profile.store_password, args.ssid, args.password if remember else None,
                     )
-                settings["password_saved"] = bool(remember and args.password)
+                    settings["password_saved"] = remember
+                    # The vault has a single entry per network, shared across cameras.
+                    for address, profile in profiles.items():
+                        if profile.get("ssid") == args.ssid:
+                            profiles[address] = dict(profile, password_saved=remember)
             except Exception:
+                if saved and not remember:
+                    raise RuntimeError("Could not remove the saved Wi-Fi password. Unlock the system password vault and retry.") from None
+                if saved and not args.password:
+                    raise RuntimeError("Unlock the system password vault or enter the Wi-Fi password.") from None
                 with self.lock:
                     self.logs.append("Could not access the system password vault. Wi-Fi credentials were not saved.")
-                if remember and not args.password and previous.get("password_saved") and previous.get("ssid") == args.ssid:
-                    raise RuntimeError("Unlock the system password vault or enter the Wi-Fi password.") from None
+        profiles[settings["address"]] = settings
         try:
-            await asyncio.to_thread(self.profile.save, settings)
+            await asyncio.to_thread(self.profile.save, settings, profiles)
         except OSError:
             with self.lock:
                 self.logs.append("Could not save Studio settings on this computer.")
         with self.lock:
             self.settings = settings
+            self.profiles = profiles
         await self.app.run(args, self)
 
     async def scan(self):
@@ -363,7 +402,7 @@ def handler_for(studio):
                     or self.headers.get_content_type() != "application/json"):
                 self.json(HTTPStatus.FORBIDDEN, {"error": "Request not authorized."})
                 return
-            if self.path not in {"/api/start", "/api/stop", "/api/scan", "/api/quit"}:
+            if self.path not in {"/api/start", "/api/stop", "/api/scan", "/api/quit", "/api/check"}:
                 self.json(HTTPStatus.NOT_FOUND, {"error": "Unknown action."})
                 return
             future = None
@@ -432,6 +471,7 @@ def handler_for(studio):
 async def serve(app, port):
     studio = Studio(app)
     server = ThreadingHTTPServer(("127.0.0.1", port), handler_for(studio))
+    studio.command("check", {})
     if os.name != "nt":
         studio.loop.add_signal_handler(signal.SIGTERM, studio.close_requested.set)
     session_logger.addHandler(studio)

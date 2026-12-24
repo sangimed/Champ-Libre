@@ -256,6 +256,19 @@ h1, h2, p, dl, dd { margin: 0; }
 .telemetry dd { margin-top: 4px; font: 600 clamp(13px, 1.25vw, 18px)/1.35 var(--mono); overflow-wrap: anywhere; }
 
 .diagnostics { margin-top: 14px; }
+.check-status, .quality-note, .check-list dd { color: var(--muted); font-size: 13px; font-weight: 400; }
+.diagnostics [data-status="warning"] { color: var(--warning); }
+.diagnostics [data-status="ok"] { color: var(--accent); }
+.quality-note { padding: 0 16px 14px; }
+.check-list div {
+  display: grid;
+  grid-template-columns: minmax(7em, 22%) 1fr;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#check-button { margin: 0 16px 12px; }
 .diagnostics summary {
   display: flex;
   align-items: center;

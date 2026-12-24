@@ -200,12 +200,20 @@ class FailureCleanupTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('sensitive-password', str(caught.exception))
 
 class SessionCleanupTests(unittest.IsolatedAsyncioTestCase):
-    """Check orchestration cleanup when camera initialization fails."""
+    """Check orchestration cleanup when camera initialization is interrupted."""
 
     async def test_failed_configuration_releases_receiver_and_restores_camera(self):
         """A join failure stops the receiver, restores the camera AP and closes BLE."""
+        await self.exercise_cleanup()
+
+    async def test_sigterm_releases_receiver_and_restores_camera(self):
+        await self.exercise_cleanup(terminate=True)
+
+    async def exercise_cleanup(self, terminate=False):
         import argparse
+        import asyncio
         import contextlib
+        import signal
         from unittest.mock import patch, MagicMock, AsyncMock
         import osmocam
         args = argparse.Namespace(no_vcam=True, fps=30, vcam_resolution='1080p', rtmp_address='192.168.1.2', rtmp_port=1935, preview_port=0, preview_quality=80, address='AA', approve_timeout=1, password='secret', ssid='router', resolution='1080p', bitrate=6000)
@@ -225,8 +233,22 @@ class SessionCleanupTests(unittest.IsolatedAsyncioTestCase):
             control.start = AsyncMock(side_effect=RuntimeError('join failed'))
             control.stop = AsyncMock()
             control.join_attempted = True
-            with self.assertRaisesRegex(RuntimeError, 'join failed'):
-                await osmocam.run_rtmp(args)
+            if terminate:
+                args.stream_mode = 'rtmp'
+                stack.enter_context(patch('osmocam.sys.platform', 'linux'))
+                handler = stack.enter_context(patch.object(asyncio.get_running_loop(), 'add_signal_handler'))
+
+                async def terminate_session(*args):
+                    self.assertEqual(handler.call_args.args[0], signal.SIGTERM)
+                    handler.call_args.args[1]()
+                    await asyncio.Future()
+
+                control.start.side_effect = terminate_session
+                with self.assertRaises(asyncio.CancelledError):
+                    await asyncio.wait_for(asyncio.create_task(osmocam.run(args)), timeout=3)
+            else:
+                with self.assertRaisesRegex(RuntimeError, 'join failed'):
+                    await osmocam.run_rtmp(args)
             receiver.stop.assert_called_once()
             outputs.close.assert_called_once()
             control.stop.assert_awaited_once()

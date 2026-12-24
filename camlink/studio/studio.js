@@ -101,7 +101,8 @@ function configureFields(locked) {
       : canDiscover ? "You can leave this blank. Studio looks for your camera when you start the stream."
         : "Enter the camera’s IP address from your router’s connected devices list.";
 
-  const savedPassword = Boolean(state.settings?.password_saved && fields.ssid.value === state.settings.ssid);
+  const savedPassword = Object.values(state.profiles || { current: state.settings })
+    .some(profile => profile?.password_saved && fields.ssid.value === profile.ssid);
   const reusePassword = savedPassword && fields.remember_password.checked && !editingSavedPassword;
   fields.password.disabled ||= reusePassword;
   fields.password.required = isLan && savedPassword && fields.remember_password.checked && editingSavedPassword;
@@ -123,7 +124,17 @@ function configureFields(locked) {
   }
 }
 
-function loadProfile(settings) {
+function loadProfile(profile) {
+  const settings = {
+    address: "", mode: "liveview", network: "direct", ssid: "", camera_ip: "", rtmp_address: "",
+    resolution: "1080p", bitrate: 6000, virtual_camera: true, remember_password: true, ...profile,
+  };
+  fields.password.value = "";
+  editingSavedPassword = false;
+  // The initial camera list may only contain the last camera used from the CLI.
+  if (settings.address && !Array.from(fields.address.options).some(option => option.value === settings.address)) {
+    fields.address.add(new Option(settings.address, settings.address));
+  }
   for (const name of ["mode", "network", "address", "camera_ip", "ssid", "rtmp_address", "resolution", "bitrate"]) {
     if (settings[name] !== undefined) fields[name].value = settings[name];
   }
@@ -158,6 +169,21 @@ function renderCameras(cameras) {
 function renderTelemetry() {
   const { width, height, codec, fps, mbps } = state.telemetry || {};
   const showSignal = state.preview && state.phase === "live";
+  byId("quality").hidden = !showSignal;
+  if (showSignal) {
+    const { latency_ms, decode_errors, dropped, reconnects } = state.telemetry || {};
+    const summary = byId("quality-status");
+    const issues = decode_errors || dropped || reconnects;
+    summary.textContent = issues ? "Events recorded" : decode_errors == null ? "Measuring…" : "No errors reported";
+    summary.dataset.status = issues ? "warning" : decode_errors == null ? "" : "ok";
+    byId("quality-latency").textContent = Number.isFinite(latency_ms) ? numberFormat.format(latency_ms) + " ms" : "—";
+    byId("quality-errors").textContent = decode_errors ?? "—";
+    byId("quality-drops").textContent = dropped ?? "—";
+    byId("quality-reconnects").textContent = reconnects ?? "—";
+    byId("quality-note").textContent = fields.mode.value === "rtmp"
+      ? "RTMP reports decode errors only. Latency and queue drops are unavailable."
+      : "Latency runs from the first packet to video output. Counts cover this session.";
+  }
   const values = {
     "signal-resolution": width && height ? `${width} × ${height}` : "—",
     "signal-codec": codec ? String(codec).toUpperCase() : "—",
@@ -172,6 +198,31 @@ function renderTelemetry() {
     virtualCamera.textContent = virtualCameraLabels[state.virtual_camera] || "—";
     virtualCamera.dataset.state = state.virtual_camera || "";
   }
+}
+
+function renderChecks() {
+  const pending = state.checking;
+  const offline = state.phase === "offline";
+  const keys = ["bluetooth", "wifi", "ffmpeg", "virtual_camera"];
+  const required = new Set(["bluetooth"]);
+  if (fields.network.value === "direct") required.add("wifi");
+  if (fields.mode.value === "rtmp") required.add("ffmpeg");
+  if (fields.virtual_camera.checked) required.add("virtual_camera");
+  let warnings = 0, unknown = 0;
+  for (const key of keys) {
+    const result = state.checks?.[key];
+    const row = byId("check-" + key);
+    const relevant = required.has(key);
+    row.textContent = result?.message || (pending ? "Checking…" : "Unavailable");
+    row.dataset.status = relevant ? result?.status || "" : "";
+    if (relevant && result?.status === "warning") warnings++;
+    if (relevant && (!result || result.status === "unknown")) unknown++;
+  }
+  const summary = byId("checks-status");
+  summary.textContent = offline ? "Offline" : pending ? "Checking…" : warnings
+    ? warnings + (warnings === 1 ? " warning" : " warnings") : unknown ? "Some checks unavailable" : "Checks passed";
+  summary.dataset.status = offline || pending ? "" : warnings ? "warning" : unknown ? "" : "ok";
+  byId("check-button").disabled = offline || pending || actionPending;
 }
 
 function renderLogs() {
@@ -221,6 +272,10 @@ function render() {
   monitorStopButton.disabled = stopButton.disabled;
   quitButton.disabled = closed || phase === "offline" || actionPending;
   renderCameras(state.cameras || []);
+  byId("profile-hint").textContent = state.profiles?.[fields.address.value]
+    ? "Saved settings load when you select this camera."
+    : "Starting a stream saves settings for this camera.";
+  renderChecks();
   renderTelemetry();
   renderLogs();
   renderPreview();
@@ -312,7 +367,15 @@ async function command(path, body = {}, onSuccess) {
   }
 }
 
-form.addEventListener("change", render);
+form.addEventListener("change", event => {
+  if (event.target === fields.address) {
+    const address = fields.address.value;
+    loadProfile({ ...state.profiles?.[address], address });
+    showActionError();
+  }
+  render();
+});
+byId("check-button").addEventListener("click", () => { void command("/api/check"); });
 fields.ssid.addEventListener("input", () => {
   editingSavedPassword = false;
   fields.password.value = "";

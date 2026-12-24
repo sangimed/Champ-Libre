@@ -8,8 +8,23 @@ colors:
   text: "#f2f4f6"
   muted: "#a4acb5"
   accent: "#c9ef74"
+  primary: "#c9ef74"
   warning: "#ffd18b"
   error: "#ffaaa1"
+typography:
+  body:
+    fontFamily: '"Segoe UI", "Helvetica Neue", system-ui, sans-serif'
+    fontSize: 14px
+    lineHeight: 1.5
+  diagnostics:
+    fontFamily: '"Cascadia Mono", "SFMono-Regular", Consolas, monospace'
+    fontSize: 12px
+    lineHeight: 1.7
+spacing:
+  control-gap: 12px
+  workspace-gap: 24px
+rounded:
+  panel: 12px
 ---
 
 ## Overview
@@ -39,3 +54,7 @@ Use labeled native controls and fieldsets for camera, stream mode, network and o
 ## Do's and Don'ts
 
 Keep preview and operational status prominent. Retain accessible labels and visible keyboard focus. Avoid decorative patterns that compete with the feed. Do not copy reference software interfaces.
+
+## Design review
+
+Design Slop Cop flags the dark palette on the Studio preview. The palette is intentional for the video monitor and matches the surrounding controls. Keep the dark surfaces and preserve legibility for text, controls and status.

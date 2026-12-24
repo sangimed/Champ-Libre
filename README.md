@@ -62,9 +62,28 @@ for up to 1080p on the Osmo Action 4 (requires FFmpeg and a local network).
 If your computer uses Ethernet, select **Local network (LAN)**. On Windows, leave
 the camera IP blank for automatic discovery. Studio remembers your settings
 and can save the Wi-Fi password in your system's credential store.
+When Studio shows **Saved in system vault**, it uses that password even if
+`OSMOCAM_WIFI_PASSWORD` is set. If Studio cannot remove a saved password,
+unlock the credential store and start the stream again.
+
+Starting a stream saves a separate profile for the selected camera. Choose a
+camera to restore its stream mode, network and output settings. **Default camera**
+has its own profile. Cameras on the same Wi-Fi network share one vault entry.
+
+Open **System checks** to review Bluetooth, Wi-Fi, FFmpeg and virtual camera
+availability. The summary counts warnings for your current settings. Use
+**Check again** after changing your setup. These checks do not start a stream.
+
+While streaming, open **Stream quality** for session totals. Live View also
+shows median latency from the first packet to video output. Queue drops count
+frames discarded by the decoder queue. RTMP reports decode errors only.
 
 Enable **Virtual camera** to use the feed in compatible apps, or watch it in the
 Studio preview. **Stop** ends the stream and **Quit Studio** closes the app.
+
+Live View reconnects after 3 seconds without video packets or decoded frames
+by default. While packets are arriving, it allows at least 10 seconds for the
+first frame of each connection. In the CLI, use `--stall` to adjust the timeout.
 
 ## Compatibility
 

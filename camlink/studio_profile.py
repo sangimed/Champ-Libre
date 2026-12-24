@@ -13,6 +13,12 @@ FIELDS = ("mode", "network", "address", "interface", "camera_ip", "ssid",
           "rtmp_address", "resolution", "bitrate", "virtual_camera", "password_saved", "remember_password")
 
 
+def preferences(data):
+    if not isinstance(data, dict) or not isinstance(data.get("address", ""), str):
+        return {}
+    return {key: data[key] for key in FIELDS if key in data and isinstance(data[key], (str, int, bool))}
+
+
 def system_vault():
     module, name = {
         "win32": ("Windows", "WinVaultKeyring"),
@@ -26,14 +32,35 @@ class StudioProfile:
         self.path = path or data_dir() / "studio.json"
 
     def load(self):
+        return self.load_all()[0]
+
+    def load_all(self):
+        """Return the last selection and all profiles, including the default camera under ''."""
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {}
-        return {key: data[key] for key in FIELDS if key in data} if isinstance(data, dict) else {}
+            return {}, {}
+        selected = preferences(data)
+        others = data.get("profiles") if isinstance(data, dict) else None
+        profiles = {}
+        if isinstance(others, dict):
+            for address, item in others.items():
+                settings = preferences(item)
+                if settings and settings.get("address", "") == address:
+                    profiles[address] = settings
+        if selected:
+            profiles[selected.get("address", "")] = selected
+        return selected, profiles
 
-    def save(self, data):
-        settings = {key: data[key] for key in FIELDS if key in data}
+    def save(self, data, profiles=None):
+        # Keep the active profile at the top level so older releases can still read it.
+        settings = preferences(data)
+        if profiles is None:
+            profiles = self.load_all()[1]
+        others = {address: preferences(item) for address, item in profiles.items()
+                  if address != settings.get("address", "")}
+        if others:
+            settings["profiles"] = others
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False,
                                          dir=self.path.parent, prefix=".studio-") as file:

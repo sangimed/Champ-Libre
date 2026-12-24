@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import io
 import os
+import threading
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -85,6 +86,66 @@ class PasswordTests(unittest.IsolatedAsyncioTestCase):
 class TransportTests(unittest.IsolatedAsyncioTestCase):
     """Verify transport selection and lifecycle orchestration with mocked I/O."""
 
+    async def test_live_view_restarts_on_frozen_output(self):
+        await self.exercise_restart(first_frame=True, restart_after=6)
+
+    async def test_live_view_allows_keyframe_delay_but_retries_without_first_frame(self):
+        await self.exercise_restart(first_frame=False, restart_after=12)
+
+    async def exercise_restart(self, first_frame, restart_after):
+        args = argparse.Namespace(network_mode="lan", camera_ip="192.168.1.50", ssid=None,
+                                  no_vcam=True, fps=30, preview_port=0, address="AA",
+                                  seconds=restart_after + 1, approve_timeout=1, stall=3, report=2)
+        monitor = MagicMock()
+        with contextlib.ExitStack() as stack:
+            def mock(name):
+                return stack.enter_context(patch("osmocam." + name))
+
+            clock = mock("time")
+            clock.monotonic.return_value = 100
+            mock("CameraRegistry").return_value.get.return_value = {"transport": {"poke": False}}
+            link = mock("ble.BleLink").return_value
+            link.connect, link.close = AsyncMock(), AsyncMock()
+            link.disconnected.is_set.return_value = False
+            outputs = mock("Outputs").return_value
+            outputs.last_image = 0
+            outputs.latency = osmocam.Latency()
+            decoder = mock("VideoDecoder").return_value
+            decoder.frames = decoder.errors = decoder.dropped = 0
+            session = mock("datalink.Datalink").return_value
+            session.stats = {"video_bytes": 0}
+            session.stopped = threading.Event()
+            session.stop.side_effect = session.stopped.set
+            session.run.side_effect = lambda: session.stopped.wait(3)
+            sleep = asyncio.sleep
+
+            async def tick(seconds):
+                if seconds == 1:  # reconnect
+                    self.assertEqual(clock.monotonic() - 100, restart_after)
+                    session.stopped.clear()
+                elif not session.stopped.is_set():
+                    clock.monotonic.return_value += 2
+                    session.last_video = clock.monotonic()
+                    if first_frame and session.last_video == 102:
+                        outputs.last_image = 102
+                        decoder.frames = 60
+                    if session.last_video == 104:
+                        decoder.errors, decoder.dropped = 2, 5
+                    if decoder.reset.call_count == 2:
+                        outputs.last_image = session.last_video
+                        decoder.frames += 60
+                        outputs.latency.add(12.25)
+                await sleep(0.005)
+
+            mock("asyncio.sleep").side_effect = tick
+            await asyncio.wait_for(osmocam.run(args, monitor), timeout=3)
+            self.assertEqual(decoder.reset.call_count, 2)
+            self.assertEqual(monitor.report.call_args.args[1], 30)
+            self.assertEqual(monitor.report.call_args_list[0].kwargs,
+                             {"decode_errors": 0, "dropped": 0, "reconnects": 0})
+            self.assertEqual(monitor.report.call_args.kwargs,
+                             {"decode_errors": 2, "dropped": 5, "reconnects": 1, "latency_ms": 12.25})
+
     async def exercise(self, mode="lan", ssid=None, join_error=None):
         """Exercise one real run() lifecycle with mocked hardware and network boundaries.
 
@@ -108,6 +169,7 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             stack.enter_context(patch.dict(os.environ, {}, clear=True))
             mock("sys.platform", new="win32")
             outputs = mock("Outputs").return_value
+            outputs.last_image = 0
             decoder = mock("VideoDecoder").return_value
             decoder.frames = decoder.errors = 0
             registry = mock("CameraRegistry").return_value

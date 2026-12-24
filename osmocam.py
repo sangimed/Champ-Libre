@@ -306,7 +306,8 @@ async def run_rtmp(args: argparse.Namespace, monitor=None) -> None:
                 span = now - report[0]
                 if monitor is not None:
                     monitor.report(receiver.codec_name, (receiver.frames - report[1]) / span,
-                                   (receiver.bytes - report[2]) * 8 / span / 1e6)
+                                   (receiver.bytes - report[2]) * 8 / span / 1e6,
+                                   decode_errors=receiver.errors, reconnects=0)
                 log(f"RTMP decoded {(receiver.frames - report[1]) / span:.1f} fps, "
                     f"video packets {(receiver.bytes - report[2]) * 8 / span / 1e6:.1f} Mbit/s, "
                     f"decode_errors={receiver.errors}; dropped frames unknown; "
@@ -341,11 +342,11 @@ async def run_rtmp(args: argparse.Namespace, monitor=None) -> None:
 
 
 async def run(args: argparse.Namespace, monitor=None) -> None:
+    if sys.platform != "win32" and monitor is None:
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
     if getattr(args, "stream_mode", "liveview") == "rtmp":
         await run_rtmp(args, monitor)
         return
-    if sys.platform != "win32" and monitor is None:
-        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
     stop = threading.Event()
     outputs = Outputs(not args.no_vcam, args.fps)
     if monitor is not None:
@@ -418,25 +419,34 @@ async def run(args: argparse.Namespace, monitor=None) -> None:
             session = datalink.Datalink(host=host, port=transport.get("port", datalink.DATALINK_PORT), on_video=decoder.feed,
                                         liveview=models.liveview_mode(camera.get("model_id")))
             decoder.reset()
-            task = asyncio.ensure_future(asyncio.to_thread(session.run))
             started = time.monotonic()
-            report = (started, 0, 0)
+            report = (started, decoder.frames, 0)
+            task = asyncio.ensure_future(asyncio.to_thread(session.run))
             while not task.done():
                 await asyncio.sleep(0.5)
                 now = time.monotonic()
-                stalled = now - (session.last_video or started)
+                packet_gap = now - (session.last_video or started)
+                last_image = outputs.last_image
+                image_gap = now - max(started, last_image)
+                # A new decoder may need to wait for the next keyframe.
+                image_timeout = args.stall if last_image > started else max(10.0, args.stall)
                 if time_up():
                     session.stop()
-                elif stalled > args.stall and not session.stopped.is_set():
-                    log(f"No video for {stalled:.1f} s, restarting the live view ({session.summary()})")
+                elif (packet_gap > args.stall or image_gap > image_timeout) and not session.stopped.is_set():
+                    missing, gap = ("video packets", packet_gap) if packet_gap > args.stall else ("decoded frames", image_gap)
+                    log(f"No {missing} for {gap:.1f} s, restarting the live view ({session.summary()})")
                     session.stop()
                 if now - report[0] >= args.report:
                     frames, video_bytes = decoder.frames, session.stats["video_bytes"]
                     span = now - report[0]
                     median, p95 = outputs.latency.drain()
                     if monitor is not None:
+                        quality = {"decode_errors": decoder.errors, "dropped": decoder.dropped,
+                                   "reconnects": sessions - 1}
+                        if median:
+                            quality["latency_ms"] = median
                         monitor.report(decoder.codec_name, (frames - report[1]) / span,
-                                       (video_bytes - report[2]) * 8 / span / 1e6)
+                                       (video_bytes - report[2]) * 8 / span / 1e6, **quality)
                     log(f"decoded {(frames - report[1]) / span:5.1f} fps  incoming {(video_bytes - report[2]) * 8 / span / 1e6:4.1f} Mbit/s  "
                         f"first-packet-to-output latency {median:3.0f}/{p95:3.0f} ms (median/p95)  queue_dropped={decoder.dropped} "
                         f"errors={decoder.errors} session={sessions}")
@@ -506,7 +516,7 @@ def build_parser() -> argparse.ArgumentParser:
                                             "on Linux (default: the first one)")
     parser.add_argument("--home", help="Wi-Fi network to return to (default: the current one)")
     parser.add_argument("--seconds", type=float, default=0, help="stop after N seconds (0 = run until Ctrl+C)")
-    parser.add_argument("--stall", type=float, default=3.0, help="restart the live view after N s without video")
+    parser.add_argument("--stall", type=float, default=3.0, help="restart Live View after N s without packets or decoded frames (allow at least 10 s for the first frame while packets arrive)")
     parser.add_argument("--report", type=float, default=10.0, help="seconds between stats lines")
     parser.add_argument("--join-timeout", type=float, default=45)
     parser.add_argument("--approve-timeout", type=float, default=90)

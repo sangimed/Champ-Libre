@@ -82,6 +82,28 @@
           </dl>
         </section>
 
+        <details class="diagnostics" id="quality" hidden>
+          <summary>Stream quality <span class="check-status" id="quality-status"></span></summary>
+          <dl class="telemetry">
+            <div><dt>Median latency</dt><dd id="quality-latency">—</dd></div>
+            <div><dt>Decode errors</dt><dd id="quality-errors">—</dd></div>
+            <div><dt>Queue drops</dt><dd id="quality-drops">—</dd></div>
+            <div><dt>Reconnects</dt><dd id="quality-reconnects">—</dd></div>
+          </dl>
+          <p class="quality-note" id="quality-note"></p>
+        </details>
+
+        <details class="diagnostics">
+          <summary>System checks <span class="check-status" id="checks-status">Checking…</span></summary>
+          <dl class="check-list">
+            <div><dt>Bluetooth</dt><dd id="check-bluetooth"></dd></div>
+            <div><dt>Wi-Fi</dt><dd id="check-wifi"></dd></div>
+            <div><dt>FFmpeg</dt><dd id="check-ffmpeg"></dd></div>
+            <div><dt>Virtual camera</dt><dd id="check-virtual_camera"></dd></div>
+          </dl>
+          <button type="button" class="text-button" id="check-button" disabled>Check again</button>
+        </details>
+
         <details class="diagnostics">
           <summary><span class="terminal-icon" aria-hidden="true">&gt;_</span> Session log</summary>
           <pre id="session-logs" tabindex="0" aria-label="Diagnostic messages">Session events will appear here.</pre>
@@ -103,6 +125,7 @@
               </select>
               <button type="button" class="button button-secondary" id="scan-button" disabled>Scan</button>
             </div>
+            <p class="field-hint" id="profile-hint">Starting a stream saves settings for this camera.</p>
           </fieldset>
 
           <fieldset class="control-group">
