@@ -6,7 +6,7 @@ and PyAV for decoding. It does not need Mimo during normal operation or a PC
 Wi-Fi adapter. The user validated this path on an Action 4 at 1080p30, approximately 6.2 Mbit/s, with no decoding errors or reconnects; observed camera-to-display latency was 4–5 seconds.
 Live View remains the default. RTMP currently requires an identified Action 4,
 LAN mode, and the router SSID; the documented sequence sends the Wi-Fi join even
-when the camera is already connected. On exit OsmoCam attempts to stop the
+when the camera is already connected. On exit Champ Libre attempts to stop the
 stream and restore the camera's own access point. If restoration fails, restore
 it using the camera menu. The host's Wi-Fi settings are not touched in LAN mode.
 
@@ -31,14 +31,14 @@ it using the camera menu. The host's Wi-Fi settings are not touched in LAN mode.
 4. Provision the router password for this PowerShell session, then run:
 
    ```powershell
-   $env:OSMOCAM_WIFI_PASSWORD = Read-Host 'Router Wi-Fi password' -AsSecureString | ConvertFrom-SecureString -AsPlainText
-   .\.venv\Scripts\python.exe .\osmocam.py --network-mode lan --camera-ip 192.168.1.50 --ssid 'YOUR-ROUTER-SSID' --stream-mode rtmp --rtmp-address 192.168.1.10 --resolution 1080p --bitrate 6000 --vcam-resolution 1080p --fps 30 --preview-quality 95
-   Remove-Item Env:OSMOCAM_WIFI_PASSWORD
+   $env:CHAMP_LIBRE_WIFI_PASSWORD = Read-Host 'Router Wi-Fi password' -AsSecureString | ConvertFrom-SecureString -AsPlainText
+   .\.venv\Scripts\python.exe .\champ_libre.py --network-mode lan --camera-ip 192.168.1.50 --ssid 'YOUR-ROUTER-SSID' --stream-mode rtmp --rtmp-address 192.168.1.10 --resolution 1080p --bitrate 6000 --vcam-resolution 1080p --fps 30 --preview-quality 95
+   Remove-Item Env:CHAMP_LIBRE_WIFI_PASSWORD
    ```
 
    Replace both example IP addresses and the SSID. Windows PowerShell 5.1 does
    not support `ConvertFrom-SecureString -AsPlainText`; on that version omit
-   the first and last lines and OsmoCam prompts without echoing the password.
+   the first and last lines and Champ Libre prompts without echoing the password.
    Alternatively omit the environment variable and use that prompt in any
    PowerShell version. Avoid `--password` because process arguments may be visible.
 5. Approve pairing on the camera if prompted. Read the log: requested camera
@@ -75,8 +75,8 @@ following commands prompt for the router password; substitute your actual LAN
 addresses and SSID. Stop each run with Ctrl+C and restart the camera stream.
 
 ```powershell
-.\.venv\Scripts\python.exe .\osmocam.py --network-mode lan --camera-ip 192.168.1.50 --ssid 'YOUR-ROUTER-SSID' --stream-mode rtmp --rtmp-address 192.168.1.10 --resolution 1080p --bitrate 6000 --vcam-resolution 1080p --fps 30 --report 5
-.\.venv\Scripts\python.exe .\osmocam.py --network-mode lan --camera-ip 192.168.1.50 --ssid 'YOUR-ROUTER-SSID' --stream-mode rtmp --rtmp-address 192.168.1.10 --resolution 1080p --bitrate 6000 --vcam-resolution 1080p --fps 30 --report 5 --rtmp-pipe-read1
+.\.venv\Scripts\python.exe .\champ_libre.py --network-mode lan --camera-ip 192.168.1.50 --ssid 'YOUR-ROUTER-SSID' --stream-mode rtmp --rtmp-address 192.168.1.10 --resolution 1080p --bitrate 6000 --vcam-resolution 1080p --fps 30 --report 5
+.\.venv\Scripts\python.exe .\champ_libre.py --network-mode lan --camera-ip 192.168.1.50 --ssid 'YOUR-ROUTER-SSID' --stream-mode rtmp --rtmp-address 192.168.1.10 --resolution 1080p --bitrate 6000 --vcam-resolution 1080p --fps 30 --report 5 --rtmp-pipe-read1
 ```
 
 For preview-only measurements add `--no-vcam` to each command; for Discord-only

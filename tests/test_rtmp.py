@@ -120,10 +120,10 @@ class RtmpCliTests(unittest.TestCase):
         """Return parsed options without connecting to any device."""
         import contextlib
         import io
-        import osmocam
+        import champ_libre
         from unittest.mock import patch, AsyncMock
-        with patch('sys.argv', ['osmocam.py', *args]), patch('osmocam.run', new_callable=AsyncMock) as run, contextlib.redirect_stderr(io.StringIO()):
-            osmocam.main()
+        with patch('sys.argv', ['champ_libre.py', *args]), patch('champ_libre.run', new_callable=AsyncMock) as run, contextlib.redirect_stderr(io.StringIO()):
+            champ_libre.main()
             return run.await_args.args[0]
 
     def test_default_is_liveview(self):
@@ -215,27 +215,27 @@ class SessionCleanupTests(unittest.IsolatedAsyncioTestCase):
         import contextlib
         import signal
         from unittest.mock import patch, MagicMock, AsyncMock
-        import osmocam
+        import champ_libre
         args = argparse.Namespace(no_vcam=True, fps=30, vcam_resolution='1080p', rtmp_address='192.168.1.2', rtmp_port=1935, preview_port=0, preview_quality=80, address='AA', approve_timeout=1, password='secret', ssid='router', resolution='1080p', bitrate=6000)
         with contextlib.ExitStack() as stack:
-            stack.enter_context(patch('osmocam.asyncio.sleep', new_callable=AsyncMock))
-            outputs = stack.enter_context(patch('osmocam.Outputs')).return_value
-            receiver = stack.enter_context(patch('osmocam.rtmp.Receiver')).return_value
+            stack.enter_context(patch('champ_libre.asyncio.sleep', new_callable=AsyncMock))
+            outputs = stack.enter_context(patch('champ_libre.Outputs')).return_value
+            receiver = stack.enter_context(patch('champ_libre.rtmp.Receiver')).return_value
             receiver.process.poll.return_value = None
             receiver.frames = receiver.errors = 0
-            link = stack.enter_context(patch('osmocam.ble.BleLink')).return_value
+            link = stack.enter_context(patch('champ_libre.ble.BleLink')).return_value
             link.advert = {'model_id': 0x14}
             link.connect = AsyncMock()
             link.close = AsyncMock()
             link.use_own_wifi = AsyncMock(return_value=True)
-            stack.enter_context(patch('osmocam.CameraRegistry'))
-            control = stack.enter_context(patch('osmocam.rtmp.StreamControl')).return_value
+            stack.enter_context(patch('champ_libre.CameraRegistry'))
+            control = stack.enter_context(patch('champ_libre.rtmp.StreamControl')).return_value
             control.start = AsyncMock(side_effect=RuntimeError('join failed'))
             control.stop = AsyncMock()
             control.join_attempted = True
             if terminate:
                 args.stream_mode = 'rtmp'
-                stack.enter_context(patch('osmocam.sys.platform', 'linux'))
+                stack.enter_context(patch('champ_libre.sys.platform', 'linux'))
                 handler = stack.enter_context(patch.object(asyncio.get_running_loop(), 'add_signal_handler'))
 
                 async def terminate_session(*args):
@@ -245,10 +245,10 @@ class SessionCleanupTests(unittest.IsolatedAsyncioTestCase):
 
                 control.start.side_effect = terminate_session
                 with self.assertRaises(asyncio.CancelledError):
-                    await asyncio.wait_for(asyncio.create_task(osmocam.run(args)), timeout=3)
+                    await asyncio.wait_for(asyncio.create_task(champ_libre.run(args)), timeout=3)
             else:
                 with self.assertRaisesRegex(RuntimeError, 'join failed'):
-                    await osmocam.run_rtmp(args)
+                    await champ_libre.run_rtmp(args)
             receiver.stop.assert_called_once()
             outputs.close.assert_called_once()
             control.stop.assert_awaited_once()
@@ -260,9 +260,9 @@ class VirtualCameraTests(unittest.TestCase):
 
     def test_selected_output_dimensions(self):
         """Open a 1080p output only when it is explicitly selected."""
-        import osmocam
+        import champ_libre
         from unittest.mock import patch
-        output = osmocam.Outputs(True, 30, (1920, 1080))
+        output = champ_libre.Outputs(True, 30, (1920, 1080))
         with patch('pyvirtualcam.Camera') as camera:
             output.open_vcam()
             self.assertEqual(camera.call_args.args[:3], (1920, 1080, 30))

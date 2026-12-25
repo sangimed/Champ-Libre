@@ -10,7 +10,12 @@ import sys
 import time
 from pathlib import Path
 
-session_logger = logging.getLogger("osmocam.session")
+session_logger = logging.getLogger("champ_libre.session")
+
+
+def wifi_password_from_environment() -> str | None:
+    """Prefer the new name while keeping existing launch scripts working."""
+    return os.environ.get("CHAMP_LIBRE_WIFI_PASSWORD", os.environ.get("OSMOCAM_WIFI_PASSWORD"))
 
 
 def log(message: str) -> None:

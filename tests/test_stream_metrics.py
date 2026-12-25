@@ -3,20 +3,20 @@
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-import osmocam
+import champ_libre
 
 
 class RtmpMetricsTests(unittest.IsolatedAsyncioTestCase):
     async def test_report_only_includes_measurable_quality_counters(self):
-        args = osmocam.build_parser().parse_args([
+        args = champ_libre.build_parser().parse_args([
             "--no-vcam", "--preview-port", "0", "--seconds", "3", "--report", "2",
             "--address", "AA", "--ssid", "router", "--rtmp-address", "192.168.1.2",
         ])
         args.password = "test"
         monitor = Mock()
-        with patch("osmocam.time") as clock, patch("osmocam.asyncio.sleep", new_callable=AsyncMock), \
-                patch("osmocam.CameraRegistry"), patch("osmocam.ble.BleLink") as ble, \
-                patch("osmocam.rtmp.StreamControl") as control, patch("osmocam.rtmp.Receiver") as receiver:
+        with patch("champ_libre.time") as clock, patch("champ_libre.asyncio.sleep", new_callable=AsyncMock), \
+                patch("champ_libre.CameraRegistry"), patch("champ_libre.ble.BleLink") as ble, \
+                patch("champ_libre.rtmp.StreamControl") as control, patch("champ_libre.rtmp.Receiver") as receiver:
             clock.monotonic.side_effect = [100, 100, 102, 103]
             link = ble.return_value
             link.advert = {"model_id": 0x14}
@@ -30,5 +30,5 @@ class RtmpMetricsTests(unittest.IsolatedAsyncioTestCase):
             stream.last_frame, stream.codec_name = 102, "h264"
             stream.frames, stream.bytes, stream.errors = 60, 1_000_000, 3
             stream.timed_packets = 0
-            await osmocam.run_rtmp(args, monitor)
+            await champ_libre.run_rtmp(args, monitor)
             monitor.report.assert_called_once_with("h264", 30, 4, decode_errors=3, reconnects=0)

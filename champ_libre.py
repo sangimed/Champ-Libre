@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Champ Libre: use a DJI Osmo camera as a webcam over Wi-Fi (unofficial).
 
-    osmocam.bat / ./osmocam.sh             # the virtual camera + a preview page at http://127.0.0.1:8090
-    osmocam.bat / ./osmocam.sh --no-vcam   # preview page only (no virtual camera needed)
-    osmocam.bat / ./osmocam.sh --scan      # list the DJI Osmo cameras nearby and exit
+    champ-libre.bat / ./champ-libre.sh             # the virtual camera + a preview page at http://127.0.0.1:8090
+    champ-libre.bat / ./champ-libre.sh --no-vcam   # preview page only (no virtual camera needed)
+    champ-libre.bat / ./champ-libre.sh --scan      # list the DJI Osmo cameras nearby and exit
 
 The camera's live view (H.264, 1280x720 at 30 fps) arrives over the camera's own Wi-Fi access point and
 is sent to a virtual camera, which Zoom, Teams, Meet and others can select: "OBS Virtual Camera" on
@@ -33,9 +33,9 @@ import av
 import numpy as np
 from bleak.exc import BleakError
 
-from camlink import ble, datalink, models, wifi, rtmp
+from camlink import __version__, ble, datalink, models, wifi, rtmp
 from camlink.registry import DEFAULT_TRANSPORT, CameraRegistry, other_transport
-from camlink.util import fine_timer, log
+from camlink.util import fine_timer, log, wifi_password_from_environment
 from camlink.video import VideoDecoder
 
 # The OBS Virtual Camera on Windows and macOS; on Linux, a v4l2loopback device (see the README).
@@ -45,7 +45,7 @@ VCAM_HINTS = {
     "win32": "install OBS Studio (it does not need to be open)",
     "darwin": "install OBS Studio 30 or newer, click Start Virtual Camera in it once and allow its system "
               "extension (System Settings > Privacy & Security), then start Champ Libre again",
-    "linux": "load v4l2loopback: sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label=OsmoCam",
+    "linux": "load v4l2loopback: sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label='Champ Libre'",
 }
 LIVE_VIEW_SIZE = (1280, 720)        # the camera's live view; other sizes are scaled (and letterboxed) to it
 
@@ -231,8 +231,9 @@ async def router_password(explicit: str | None) -> str:
     """Resolve router credentials: CLI, environment, then hidden interactive input."""
     if explicit is not None:
         return explicit
-    if "OSMOCAM_WIFI_PASSWORD" in os.environ:
-        return os.environ["OSMOCAM_WIFI_PASSWORD"]
+    password = wifi_password_from_environment()
+    if password is not None:
+        return password
     return await asyncio.to_thread(getpass.getpass, "Router Wi-Fi password: ")
 
 
@@ -494,7 +495,10 @@ async def run(args: argparse.Namespace, monitor=None) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        prog="champ-libre", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--version", action="version", version=f"Champ Libre {__version__}")
     parser.add_argument("--no-vcam", action="store_true", help="don't send the picture to the virtual camera")
     parser.add_argument("--preview-port", type=int, default=8090, help="port of the preview page (0 = off)")
     parser.add_argument("--preview-quality", type=int, default=80, help="preview JPEG quality (1-100; default: 80)")
@@ -523,7 +527,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--network-mode", choices=("direct", "lan"), default="direct")
     parser.add_argument("--camera-ip", type=ipaddress.IPv4Address, help="Camera IPv4 address on the LAN")
     parser.add_argument("--ssid", help="Router Wi-Fi name; omit if camera is already on the LAN")
-    parser.add_argument("--password", help="Router Wi-Fi password (may be visible in process arguments; prefer OSMOCAM_WIFI_PASSWORD)")
+    parser.add_argument("--password", help="Router Wi-Fi password (may be visible in process arguments; prefer CHAMP_LIBRE_WIFI_PASSWORD)")
     parser.add_argument("--studio", action="store_true", help="open the local Champ Libre Studio interface")
     parser.add_argument("--studio-port", type=int, default=8765, help="local Studio port (0 selects an available port)")
     return parser

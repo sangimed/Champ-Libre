@@ -1,4 +1,4 @@
-# OsmoCam Studio design audit
+# Champ Libre Studio design audit
 
 Studio is an Impeccable **Operate** surface. The main tasks are configuring a camera, checking the feed, and controlling or recovering a session. The monitor, telemetry, and separate session panel give those tasks a recognizable structure.
 
@@ -62,7 +62,7 @@ The audit used a local Impeccable 4.13.11 installation. Install that skill local
 To reproduce the rendered idle captures, start Studio on a loopback port with demo settings, then run `impeccable shot` and `impeccable detect` against its URL. The Windows setup below matches the audit without using a real profile or registry. Run the server command from the repository root in one terminal.
 
 ```powershell
-.venv/Scripts/python -u -c "import osmocam; from types import SimpleNamespace; from camlink import studio_server as s; s.webbrowser.open = lambda url: None; s.CameraRegistry = lambda: SimpleNamespace(last_used=lambda: {'name':'Demo Osmo Action 4','address':'fixture','host':'192.0.2.10'}); s.StudioProfile = lambda: SimpleNamespace(load=lambda: {'network':'lan','ssid':'Demo-Studio','remember_password':True,'password_saved':True}); s.launch(osmocam, 18765)"
+.venv/Scripts/python -u -c "import champ_libre; from types import SimpleNamespace; from camlink import studio_server as s; s.webbrowser.open = lambda url: None; s.CameraRegistry = lambda: SimpleNamespace(last_used=lambda: {'name':'Demo Osmo Action 4','address':'fixture','host':'192.0.2.10'}); s.StudioProfile = lambda: SimpleNamespace(load=lambda: {'network':'lan','ssid':'Demo-Studio','remember_password':True,'password_saved':True}); s.launch(champ_libre, 18765)"
 ```
 
 In another terminal, run the commands below. The local replay script uses Edge's standard Windows installation path and requires Playwright Core 1.58.2 and axe-core 4.11.1. Install those into a temporary directory and expose its `node_modules` to Node through `NODE_PATH` when replaying.

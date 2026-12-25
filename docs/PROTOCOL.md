@@ -1,6 +1,6 @@
 # DJI Osmo over Wi-Fi: protocol notes
 
-How OsmoCam and Osmo Client talk to a DJI Osmo camera: Bluetooth LE to find, pair and wake
+How Champ Libre and Osmo Client talk to a DJI Osmo camera: Bluetooth LE to find, pair and wake
 it, then the camera's own Wi-Fi access point for commands, status, live video and file downloads.
 
 This is an unofficial, independent description written for interoperability. Everything here was

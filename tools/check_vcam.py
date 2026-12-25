@@ -1,9 +1,9 @@
-"""Reads the virtual camera the way a video-call app would and saves one frame, to check OsmoCam.
+"""Reads the virtual camera the way a video-call app would and saves one frame, to check Champ Libre.
 
     python tools/check_vcam.py [seconds] [out.jpg] [device]
 
 The device defaults to "OBS Virtual Camera" on Windows and macOS, and to the first v4l2loopback device
-on Linux (or give its path, e.g. /dev/video2, as OsmoCam logs it).
+on Linux (or give its path, e.g. /dev/video2, as Champ Libre logs it).
 """
 
 import sys
@@ -14,9 +14,9 @@ import av
 
 
 def loopback_device() -> str:
-    """The first v4l2loopback device (they are named "OsmoCam" or "Dummy video device" by default)."""
+    """The first v4l2loopback device (they are named "Champ Libre" or "Dummy video device" by default)."""
     for name in sorted(Path("/sys/class/video4linux").glob("video*/name")):
-        if any(word in name.read_text() for word in ("OsmoCam", "Dummy", "Loopback", "loopback")):
+        if any(word in name.read_text() for word in ("Champ Libre", "OsmoCam", "Dummy", "Loopback", "loopback")):
             return f"/dev/{name.parent.name}"
     return "/dev/video0"
 

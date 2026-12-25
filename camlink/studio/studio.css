@@ -228,6 +228,7 @@ h1, h2, p, dl, dd { margin: 0; }
 .preview-mark span::after { position: absolute; content: ""; width: 9px; height: 9px; top: 4px; left: 8.5px; border: 1.5px solid var(--muted); border-radius: 50%; }
 .preview-empty h2 { font-size: clamp(17px, 1.8vw, 23px); line-height: 1.2; letter-spacing: -.025em; font-weight: 650; }
 .preview-empty p { margin-top: 7px; color: var(--muted); }
+.preview-empty .button { margin-top: 12px; }
 
 .telemetry {
   display: grid;
@@ -411,7 +412,34 @@ input:disabled, select:disabled { opacity: .7; }
 .switch:checked { background: var(--accent); border-color: var(--accent); }
 .switch:checked::after { left: 22px; background: var(--accent-ink); }
 
-.session-actions { padding: 14px 19px 19px; border-top: 1px solid var(--line); }
+.session-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 14px 19px 19px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 12px 12px;
+  background: var(--surface);
+}
+.session-panel :is(input, select, button, summary) { scroll-margin-block-end: 145px; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.preflight { padding: 0 19px 12px; }
+#preflight-result { padding-inline-start: 18px; }
+#copy-report-button { margin: 0 16px 10px; }
+#report-status:not(:empty) { margin: 0 16px 12px; }
+#report-output {
+  display: block;
+  width: calc(100% - 32px);
+  min-height: 9em;
+  margin: 0 16px 12px;
+  padding: 8px;
+  resize: vertical;
+  border: 1px solid var(--line-control);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--background);
+  font: 12px/1.7 var(--mono);
+}
 .action-error {
   margin-bottom: 11px;
   padding: 8px 10px;

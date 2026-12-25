@@ -1,5 +1,5 @@
-# Starts OsmoCam. The first run creates a private Python environment and installs the requirements
-# (needs internet once). Arguments pass through to osmocam.py, e.g.  .\osmocam.ps1 --no-vcam
+# Starts Champ Libre. The first run creates a private Python environment and installs the requirements
+# (needs internet once). Arguments pass through to champ_libre.py, e.g.  .\champ-libre.ps1 --no-vcam
 # The environment lives at a short path on purpose: the Bluetooth (WinRT) DLLs fail to load from long paths.
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -58,5 +58,5 @@ if (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $hash) {
     }
     Set-Content -Path $stamp -Value $hash -Encoding ascii
 }
-& $python (Join-Path $here 'osmocam.py') @args
+& $python (Join-Path $here 'champ_libre.py') @args
 exit $LASTEXITCODE

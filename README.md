@@ -1,4 +1,6 @@
-<img src="camlink/studio/logo.svg" alt="" width="56" height="56">
+<div align="center">
+
+<img src="camlink/studio/logo.svg" alt="" width="120" height="120">
 
 # Champ Libre
 
@@ -8,18 +10,18 @@
 [![Windows · macOS · Linux](https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2d333b?style=for-the-badge)](#requirements)
 [![Hardware tests: Osmo Nano, Pocket 3 and Action 4](https://img.shields.io/badge/hardware%20tests-Nano%20%C2%B7%20Pocket%203%20%C2%B7%20Action%204-456529?style=for-the-badge)](#compatibility)
 
-[Install and run](#install-and-run) · [Studio](#studio) · [Camera compatibility](#compatibility) · [Troubleshooting](#troubleshooting) · [Support](#support)
+**[Download for Windows x64](#windows)** · [macOS](#macos) · [Linux](#linux) · [Studio](#studio) · [Camera compatibility](#compatibility) · [Support](#support)
+
+</div>
 
 Champ Libre is an independent fork of [OsmoCam by Luis Rey San](https://github.com/luisreysan/osmocam). See [Legal](#legal) and [third-party credits](NOTICE.md).
 
 ## Studio
 
-Launch the browser interface from the Champ Libre folder.
+- **Windows** — open the [portable executable or installed app](#windows). Studio opens in your browser.
+- **From source** — run `.\champ-libre.bat --studio` on Windows or `sh champ-libre.sh --studio` on macOS and Linux. The scripts use <http://127.0.0.1:8765/> by default.
 
-- **Windows** — run `.\osmocam.bat --studio`.
-- **macOS and Linux** — run `sh osmocam.sh --studio`.
-
-Studio opens at <http://127.0.0.1:8765/>. Click **Scan**, choose your camera, then
+Click **Scan**, choose your camera, then
 click **Start stream**. Use **Live View** for a responsive preview or **RTMP**
 for up to 1080p on the Osmo Action 4 (requires FFmpeg and a local network).
 
@@ -27,16 +29,19 @@ If your computer uses Ethernet, select **Local network (LAN)**. On Windows, leav
 the camera IP blank for automatic discovery. Studio remembers your settings
 and can save the Wi-Fi password in your system's credential store.
 When Studio shows **Saved in system vault**, it uses that password even if
-`OSMOCAM_WIFI_PASSWORD` is set. If Studio cannot remove a saved password,
+`CHAMP_LIBRE_WIFI_PASSWORD` is set. If Studio cannot remove a saved password,
 unlock the credential store and start the stream again.
 
 Starting a stream saves a separate profile for the selected camera. Choose a
 camera to restore its stream mode, network and output settings. **Default camera**
 has its own profile. Cameras on the same Wi-Fi network share one vault entry.
+Use **Save profile** or **Delete profile** to manage these settings while idle.
+Deleting a profile leaves the shared Wi-Fi credential in the system vault.
 
 Open **System checks** to review Bluetooth, Wi-Fi, FFmpeg and virtual camera
 availability. The summary counts warnings for your current settings. Use
-**Check again** after changing your setup. These checks do not start a stream.
+**Check again** after changing your setup. Use **Check setup** in the session
+form to check the requirements for the selected mode before starting.
 
 While streaming, open **Stream quality** for session totals. Live View also
 shows median latency from the first packet to video output. Queue drops count
@@ -44,6 +49,9 @@ frames discarded by the decoder queue. RTMP reports decode errors only.
 
 Enable **Virtual camera** to use the feed in compatible apps, or watch it in the
 Studio preview. **Stop** ends the stream and **Quit Studio** closes the app.
+Use **Retry preview** if the browser loses the image during an active session.
+Use **Copy diagnostic report** in **Session log** to share session status and
+metrics. The report excludes Wi-Fi credentials, network identifiers and raw logs.
 
 Live View reconnects after 3 seconds without video packets or decoded frames
 by default. While packets are arriving, it allows at least 10 seconds for the
@@ -72,10 +80,8 @@ see the [Osmo Client companion project](https://github.com/luisreysan/osmo-clien
   - **Windows** 10 or 11.
   - **macOS** 12 or newer.
   - **Linux** with **NetworkManager** (Ubuntu, Fedora, Mint, Debian desktop and most others) and BlueZ.
-- **[Python](https://www.python.org/downloads/) 3.10 to 3.14** (3.14 recommended). Python 3.15 is too
-  new for now: some of the libraries used here (pyvirtualcam among them) have no build for it yet. If
-  you already installed 3.15, install 3.14 as well: with several versions installed, Champ Libre picks the
-  newest from 3.10 to 3.14 by itself.
+- **[Python](https://www.python.org/downloads/) 3.10 to 3.14** for running from source (3.14 recommended).
+  The Windows executables include Python.
 - A **virtual camera**: [OBS Studio](https://obsproject.com/) on Windows and macOS, v4l2loopback on
   Linux (see below for each system). Without one you can still use the preview page (`--no-vcam`).
 - **Internet through another adapter** (Ethernet, USB tethering or a second Wi-Fi adapter) if you need
@@ -84,16 +90,33 @@ see the [Osmo Client companion project](https://github.com/luisreysan/osmo-clien
 
 ## Install and run
 
-On this repository's GitHub page, choose **Code → Download ZIP** and extract the archive, or clone the repository with Git.
-
 Before you start: turn the camera on and close the DJI Mimo app on your phone (the camera accepts one
 app at a time).
 
+For the source-based instructions below, clone this repository or choose **Code → Download ZIP** on
+GitHub and extract the archive.
+
 ### Windows
+
+Get the x64 executables under **Assets** on the [latest Champ Libre release](https://github.com/sangimed/Champ-Libre/releases/latest).
+
+- **Portable (`…-Portable.exe`)** — double-click it to open Studio directly in your browser.
+- **Installer (`…-Setup.exe`)** — run it to install Studio for your Windows account. Open the app from the Start menu.
+
+Both editions include Python and share per-user settings and cached dependencies. The first launch
+needs internet access to install those dependencies. The published v1.3.0 downloads and Start menu
+shortcut still carry the original OsmoCam name.
+
+Install OBS Studio for virtual camera output, or put FFmpeg on PATH to use RTMP.
+To start a session, follow the [Studio steps](#studio).
+
+To build the two Windows binaries from source, see [Windows packaging](docs/WINDOWS_PACKAGING.md).
+
+#### Run from source
 
 1. Install **Python 3.14** from <https://www.python.org/downloads/windows/>.
 2. Install [OBS Studio](https://obsproject.com/). OBS does not need to be open while Champ Libre runs.
-3. Double-click **`osmocam.bat`**. The first run takes a minute: it creates a private Python environment
+3. Double-click **`champ-libre.bat`**. The first run takes a minute: it creates a private Python environment
    and installs the requirements.
 4. The first time, the camera shows **"OSMO"**: approve it on the camera screen within ~20 seconds.
 5. In your video-call app, choose the camera **"OBS Virtual Camera"**.
@@ -114,7 +137,7 @@ Stop with **Ctrl+C** in the console window: the PC's Wi-Fi goes back to the netw
 3. Open **Terminal** (press Cmd+Space, type `Terminal`, press Return). Type `cd ` (with a space at the
    end), drag the project folder onto the Terminal window, and press Return. Then run:
    ```
-   sh osmocam.sh
+   sh champ-libre.sh
    ```
    The first run takes a minute: it creates a private Python environment and installs the
    requirements.
@@ -128,7 +151,7 @@ Stop with **Ctrl+C** in Terminal: Champ Libre makes the Mac forget the camera's 
 off and on, and the Mac rejoins its usual network by itself within a few seconds.
 
 Next time, open Terminal, `cd` to the folder again (or press the Up arrow to find the earlier commands)
-and run `sh osmocam.sh`: nothing is installed again.
+and run `sh champ-libre.sh`: nothing is installed again.
 
 ### Linux
 
@@ -137,23 +160,23 @@ and run `sh osmocam.sh`: nothing is installed again.
 2. Set up the virtual camera (v4l2loopback). On Ubuntu:
    ```
    sudo apt install v4l2loopback-dkms
-   sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label="OsmoCam"
+   sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label="Champ Libre"
    ```
    `exclusive_caps=1` lets Chrome and other browsers see it. The `modprobe` lasts until you restart.
-3. In a terminal in the project folder, run `sh osmocam.sh` (or `./osmocam.sh`). The first run takes a minute:
+3. In a terminal in the project folder, run `sh champ-libre.sh` (or `./champ-libre.sh`). The first run takes a minute:
    it creates a private Python environment and installs the requirements.
 4. The first time, approve **"OSMO"** on the camera screen.
-5. In your video-call app, choose the camera **"OsmoCam"**.
+5. In your video-call app, choose the camera **"Champ Libre"**.
 
 Stop with **Ctrl+C**: the Wi-Fi goes back to the connection it was on.
 
 ### Preview, updates and options
 
-The preview page is at <http://127.0.0.1:8090/>. To update, download a fresh ZIP from this repository
-or pull the latest changes in your clone. Start the app again to reuse your linked cameras and private
-Python environment.
+The CLI preview page is at <http://127.0.0.1:8090/>. To update a Windows executable, download the new
+version from [Releases](https://github.com/sangimed/Champ-Libre/releases). For a source-based setup,
+download a fresh ZIP or pull the latest changes. Linked cameras and cached dependencies are retained.
 
-Options, the same on every system (`osmocam.bat` on Windows, `sh osmocam.sh` on macOS and Linux):
+Pass options to the Windows executable, `champ-libre.bat`, or `sh champ-libre.sh`:
 
 ```
 --no-vcam            preview page only (no virtual camera needed)

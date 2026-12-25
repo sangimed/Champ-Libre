@@ -8,6 +8,7 @@ import io
 import ipaddress
 import json
 import logging
+import math
 import os
 import shutil
 import signal
@@ -20,12 +21,12 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import ble, wifi
+from . import __version__, ble, models, wifi
 from .diagnostics import check_system
 from .lan_discovery import PRIVATE_LANS, find_camera
 from .registry import CameraRegistry
 from .studio_profile import StudioProfile
-from .util import fine_timer, session_logger
+from .util import fine_timer, session_logger, wifi_password_from_environment
 
 ASSETS = Path(__file__).with_name("studio")
 STATIC = {
@@ -33,7 +34,16 @@ STATIC = {
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
     "/logo.svg": ("logo.svg", "image/svg+xml"),
+    "/profiles.js": ("profiles.js", "text/javascript; charset=utf-8"),
+    "/studio-diagnostics.js": ("studio-diagnostics.js", "text/javascript; charset=utf-8"),
 }
+
+CHECK_LABELS = {"bluetooth": "Bluetooth", "wifi": "Wi-Fi", "ffmpeg": "FFmpeg",
+                "virtual_camera": "Virtual camera"}
+REPORT_METRICS = {"fps": "Decoded fps", "mbps": "Incoming video (Mbit/s)",
+                  "width": "Frame width", "height": "Frame height",
+                  "decode_errors": "Decode errors", "dropped": "Dropped frames",
+                  "reconnects": "Reconnect attempts", "latency_ms": "Packet-to-output latency (ms)"}
 
 
 def has_saved_password(profiles, ssid):
@@ -67,6 +77,9 @@ def session_args(app, data, profiles=None):
     virtual = data.get("virtual_camera", True)
     if type(virtual) is not bool:
         raise ValueError("Invalid virtual camera setting.")
+    remember = data.get("remember_password", True)
+    if type(remember) is not bool:
+        raise ValueError("Invalid password storage setting.")
     args = app.build_parser().parse_args([])
     args.stream_mode = mode
     args.network_mode = network
@@ -79,8 +92,8 @@ def session_args(app, data, profiles=None):
         args.camera_ip = str(address("camera_ip", "the camera")) if field("camera_ip").strip() else None
         args.ssid = field("ssid") or None
         if args.ssid is not None:
-            reuse = data.get("remember_password", True) and has_saved_password(profiles or {}, args.ssid)
-            args.password = field("password", "" if reuse else os.environ.get("OSMOCAM_WIFI_PASSWORD", ""))
+            reuse = remember and has_saved_password(profiles or {}, args.ssid)
+            args.password = field("password", "" if reuse else wifi_password_from_environment() or "")
             if len(args.ssid.encode("utf-8")) > 32 or len(args.password.encode("utf-8")) > 63:
                 raise ValueError("Wi-Fi names allow up to 32 bytes and passwords up to 63 bytes.")
     if mode == "rtmp":
@@ -129,6 +142,9 @@ class Studio(logging.Handler):
         self.close_requested = asyncio.Event()
         self.check_task = None
         self.checks = {}
+        self.last_stream = {}
+        self.last_metrics = {}
+        self.last_failure = None
         self.direct_available = True
         if sys.platform == "win32":
             try:
@@ -157,6 +173,74 @@ class Studio(logging.Handler):
     def report(self, codec, fps, mbps, **metrics):
         with self.lock:
             self.telemetry = {"codec": codec, "fps": round(fps, 1), "mbps": round(mbps, 1), **metrics}
+            self.last_metrics = dict(self.telemetry)
+            frame = self.outputs.latest if self.outputs else None
+            if frame is not None:
+                self.last_metrics.update(width=frame.width, height=frame.height)
+
+    def preflight(self, data):
+        """Validate the request and apply passive checks without opening devices."""
+        with self.lock:
+            results = self.checks
+            profiles = dict(self.profiles)
+            direct_available = self.direct_available
+            cameras = list(self.cameras)
+        try:
+            args = session_args(self.app, data, profiles)
+        except ValueError as error:
+            return {"checks": [{"status": "error", "message": str(error)}]}
+
+        checks = []
+        if args.stream_mode == "rtmp":
+            model = next((camera["model"] for camera in cameras if camera["address"] == args.address), "")
+            if model in models.MODELS.values() and model != models.MODELS[0x14]:
+                checks.append({"status": "error", "message": "RTMP requires an Osmo Action 4. Select Live View for this camera."})
+            elif model != models.MODELS[0x14]:
+                checks.append({"status": "warning", "message": "Scan for the camera to confirm it supports RTMP."})
+        keys = ["bluetooth"]
+        if args.network_mode == "direct":
+            keys.append("wifi")
+        if not args.no_vcam:
+            keys.append("virtual_camera")
+        if args.network_mode == "direct" and not direct_available:
+            checks.append({"status": "error", "message": "Wi-Fi unavailable. Use Local network or enable Wi-Fi."})
+            keys.remove("wifi")
+        for key in keys:
+            result = results.get(key)
+            if result and result["status"] in {"unknown", "warning"}:
+                checks.append({"status": "warning", "message": result["message"]})
+        if not checks:
+            checked = all(results.get(key, {}).get("status") == "ok" for key in keys)
+            message = ("Selected settings passed the available checks." if checked else
+                       "Settings are valid. Run a system check to verify device availability.")
+            checks.append({"status": "ok" if checked else "warning", "message": message})
+        return {"checks": checks}
+
+    def diagnostic_report(self):
+        """Build shareable text from known fields. Free-form logs can contain credentials."""
+        with self.lock:
+            state = self.state()
+            stream = dict(self.last_stream)
+            metrics = {**self.last_metrics, **state["telemetry"]}
+            failure = self.last_failure
+        lines = [f"Champ Libre {__version__} Studio diagnostics",
+                 f"Platform: {sys.platform}", f"Session: {state['phase']}",
+                 f"Virtual camera: {state['virtual_camera']}"]
+        if stream:
+            lines.extend((f"Stream mode: {stream['mode']}", f"Network mode: {stream['network']}"))
+        for key, label in CHECK_LABELS.items():
+            status = state["checks"].get(key, {}).get("status")
+            lines.append(f"{label}: {status if status in ('ok', 'warning', 'unknown') else 'not checked'}")
+        codec = metrics.get("codec")
+        if codec in ("h264", "hevc"):
+            lines.append(f"Codec: {codec}")
+        for key, label in REPORT_METRICS.items():
+            value = metrics.get(key)
+            if type(value) is int or (type(value) is float and math.isfinite(value)):
+                lines.append(f"{label}: {value}")
+        if failure:
+            lines.append(f"Last operation error: {failure}")
+        return {"report": "\n".join(lines)}
 
     async def resolve_camera(self, link, local_ip=""):
         with self.lock:
@@ -178,6 +262,7 @@ class Studio(logging.Handler):
             outputs = self.outputs
             preview = bool(phase == "starting" and outputs and outputs.last_image
                            and time.monotonic() - outputs.last_image < 3)
+            interrupted = bool(phase == "starting" and outputs and outputs.last_image and not preview)
             virtual = "disabled"
             if phase == "starting":
                 if self.virtual_requested:
@@ -189,9 +274,10 @@ class Studio(logging.Handler):
                     telemetry.update(width=frame.width, height=frame.height)
                 else:
                     telemetry = {}
-                    if outputs and outputs.last_image:
+                    if interrupted:
                         message = "Video interrupted. Waiting for new frames."
             return {"phase": phase, "message": message, "preview": preview, "virtual_camera": virtual,
+                    "stream_interrupted": interrupted,
                     "direct_available": self.direct_available,
                     "checks": self.checks, "checking": bool(self.check_task and not self.check_task.done()),
                     "automatic_discovery": sys.platform == "win32",
@@ -218,13 +304,16 @@ class Studio(logging.Handler):
                 return
             if self.task:
                 raise RuntimeError("Wait for the current operation to finish.")
+            if name in {"save-profile", "delete-profile"}:
+                self.settings, self.profiles = self.profile.manage(name, data, self.settings, self.profiles)
+                return
             if name == "start":
                 args = session_args(self.app, data, self.profiles)
                 remember = data.get("remember_password", True)
-                if type(remember) is not bool:
-                    raise ValueError("Invalid password storage setting.")
                 self.outputs = None
                 self.telemetry = {}
+                self.last_metrics = {}
+                self.last_stream = {"mode": args.stream_mode, "network": args.network_mode}
                 self.virtual_requested = not args.no_vcam
                 self.secret = args.password or ""
                 self.phase, self.message = "starting", "Connecting to the camera."
@@ -319,6 +408,13 @@ class Studio(logging.Handler):
             except asyncio.CancelledError:
                 self.phase, self.message = "idle", "Session stopped."
             except Exception as error:
+                operation = "Camera scan" if self.phase == "scanning" else "Video session"
+                if isinstance(error, TimeoutError):
+                    self.last_failure = f"{operation} timed out."
+                elif isinstance(error, OSError):
+                    self.last_failure = f"{operation} encountered a system error."
+                else:
+                    self.last_failure = f"{operation} was interrupted."
                 self.message = self.redact(f"Operation interrupted. {error}")
                 self.logs.append(self.message)
                 self.phase = "error"
@@ -390,6 +486,8 @@ def handler_for(studio):
                 self.respond(HTTPStatus.OK, (ASSETS / filename).read_bytes(), mime)
             elif path == "/api/state":
                 self.json(HTTPStatus.OK, studio.state())
+            elif path == "/api/diagnostic-report":
+                self.json(HTTPStatus.OK, studio.diagnostic_report())
             elif path == "/preview.mjpg":
                 self.stream()
             else:
@@ -398,12 +496,13 @@ def handler_for(studio):
         def do_POST(self):
             if not self.local():
                 return
-            if (self.headers.get("X-OsmoCam") != "studio"
+            if (self.headers.get("X-Champ-Libre") != "studio"
                     or self.headers.get("Origin") not in {None, f"http://{self.host}"}
                     or self.headers.get_content_type() != "application/json"):
                 self.json(HTTPStatus.FORBIDDEN, {"error": "Request not authorized."})
                 return
-            if self.path not in {"/api/start", "/api/stop", "/api/scan", "/api/quit", "/api/check"}:
+            if self.path not in {"/api/start", "/api/stop", "/api/scan", "/api/quit", "/api/check",
+                                 "/api/preflight", "/api/save-profile", "/api/delete-profile"}:
                 self.json(HTTPStatus.NOT_FOUND, {"error": "Unknown action."})
                 return
             future = None
@@ -414,6 +513,9 @@ def handler_for(studio):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object.")
+                if self.path == "/api/preflight":
+                    self.json(HTTPStatus.OK, studio.preflight(data))
+                    return
                 future = asyncio.run_coroutine_threadsafe(studio.dispatch(self.path[5:], data), studio.loop)
                 future.result(timeout=3)
             except (ValueError, UnicodeError) as error:

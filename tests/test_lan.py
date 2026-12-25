@@ -1,4 +1,4 @@
-"""Hardware-free regression tests for OsmoCam's LAN mode."""
+"""Hardware-free regression tests for Champ Libre's LAN mode."""
 import argparse
 import asyncio
 import contextlib
@@ -8,7 +8,7 @@ import threading
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import osmocam
+import champ_libre
 
 
 class CliTests(unittest.TestCase):
@@ -18,10 +18,10 @@ class CliTests(unittest.TestCase):
         """Run the real CLI parser with synthetic arguments and a mocked async runner.
         Return the parsed namespace without opening hardware or network connections.
         """
-        with patch("sys.argv", ["osmocam.py", *argv]), patch(
-            "osmocam.run", new_callable=AsyncMock
+        with patch("sys.argv", ["champ_libre.py", *argv]), patch(
+            "champ_libre.run", new_callable=AsyncMock
         ) as run, contextlib.redirect_stderr(io.StringIO()):
-            osmocam.main()
+            champ_libre.main()
             return run.await_args.args[0]
 
     def test_default_direct(self):
@@ -60,26 +60,32 @@ class PasswordTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_cli_precedes_environment(self):
         """An explicit CLI password overrides the environment without prompting."""
-        with patch.dict(os.environ, {"OSMOCAM_WIFI_PASSWORD": "env"}), patch("osmocam.getpass.getpass") as prompt:
-            self.assertEqual(await osmocam.router_password("cli"), "cli")
+        with patch.dict(os.environ, {"CHAMP_LIBRE_WIFI_PASSWORD": "env"}), patch("champ_libre.getpass.getpass") as prompt:
+            self.assertEqual(await champ_libre.router_password("cli"), "cli")
             prompt.assert_not_called()
 
     async def test_environment_precedes_prompt(self):
         """Use the environment password when no CLI password was supplied."""
-        with patch.dict(os.environ, {"OSMOCAM_WIFI_PASSWORD": "env"}), patch("osmocam.getpass.getpass") as prompt:
-            self.assertEqual(await osmocam.router_password(None), "env")
+        with patch.dict(os.environ, {"CHAMP_LIBRE_WIFI_PASSWORD": "env"}), patch("champ_libre.getpass.getpass") as prompt:
+            self.assertEqual(await champ_libre.router_password(None), "env")
             prompt.assert_not_called()
+
+    async def test_legacy_environment_remains_supported(self):
+        with patch.dict(os.environ, {"OSMOCAM_WIFI_PASSWORD": "legacy"}, clear=True):
+            self.assertEqual(await champ_libre.router_password(None), "legacy")
+            with patch.dict(os.environ, {"CHAMP_LIBRE_WIFI_PASSWORD": "renamed"}):
+                self.assertEqual(await champ_libre.router_password(None), "renamed")
 
     async def test_interactive_fallback(self):
         """Preserve hidden interactive input when neither override is present."""
-        with patch.dict(os.environ, {}, clear=True), patch("osmocam.getpass.getpass", return_value="typed") as prompt:
-            self.assertEqual(await osmocam.router_password(None), "typed")
+        with patch.dict(os.environ, {}, clear=True), patch("champ_libre.getpass.getpass", return_value="typed") as prompt:
+            self.assertEqual(await champ_libre.router_password(None), "typed")
             prompt.assert_called_once_with("Router Wi-Fi password: ")
 
     async def test_explicit_empty_password(self):
         """An empty explicit password must not fall back to another source."""
-        with patch.dict(os.environ, {"OSMOCAM_WIFI_PASSWORD": "env"}), patch("osmocam.getpass.getpass") as prompt:
-            self.assertEqual(await osmocam.router_password(""), "")
+        with patch.dict(os.environ, {"CHAMP_LIBRE_WIFI_PASSWORD": "env"}), patch("champ_libre.getpass.getpass") as prompt:
+            self.assertEqual(await champ_libre.router_password(""), "")
             prompt.assert_not_called()
 
 
@@ -99,7 +105,7 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
         monitor = MagicMock()
         with contextlib.ExitStack() as stack:
             def mock(name):
-                return stack.enter_context(patch("osmocam." + name))
+                return stack.enter_context(patch("champ_libre." + name))
 
             clock = mock("time")
             clock.monotonic.return_value = 100
@@ -109,7 +115,7 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             link.disconnected.is_set.return_value = False
             outputs = mock("Outputs").return_value
             outputs.last_image = 0
-            outputs.latency = osmocam.Latency()
+            outputs.latency = champ_libre.Latency()
             decoder = mock("VideoDecoder").return_value
             decoder.frames = decoder.errors = decoder.dropped = 0
             session = mock("datalink.Datalink").return_value
@@ -138,7 +144,7 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
                 await sleep(0.005)
 
             mock("asyncio.sleep").side_effect = tick
-            await asyncio.wait_for(osmocam.run(args, monitor), timeout=3)
+            await asyncio.wait_for(champ_libre.run(args, monitor), timeout=3)
             self.assertEqual(decoder.reset.call_count, 2)
             self.assertEqual(monitor.report.call_args.args[1], 30)
             self.assertEqual(monitor.report.call_args_list[0].kwargs,
@@ -162,9 +168,9 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
         )
         with contextlib.ExitStack() as stack:
             def mock(name, **kwargs):
-                """Patch an OsmoCam dependency and restore it when the scenario exits.
+                """Patch an Champ Libre dependency and restore it when the scenario exits.
                 """
-                return stack.enter_context(patch("osmocam." + name, **kwargs))
+                return stack.enter_context(patch("champ_libre." + name, **kwargs))
 
             stack.enter_context(patch.dict(os.environ, {}, clear=True))
             mock("sys.platform", new="win32")
@@ -189,16 +195,16 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             session = factory.return_value
             session.last_video = 0
             # End after one session, without a real socket or video decoder.
-            decoder_factory = osmocam.VideoDecoder
+            decoder_factory = champ_libre.VideoDecoder
             session.run.side_effect = lambda: decoder_factory.call_args.args[1].set()
             password = mock("getpass.getpass", return_value="router-pass")
             if join_error:
                 with self.assertRaises(RuntimeError):
-                    await osmocam.run(args)
+                    await champ_libre.run(args)
                 factory.assert_not_called()
             else:
-                await asyncio.wait_for(osmocam.run(args), timeout=5)
-                host = args.camera_ip if mode == "lan" else osmocam.datalink.CAMERA_HOST
+                await asyncio.wait_for(champ_libre.run(args), timeout=5)
+                host = args.camera_ip if mode == "lan" else champ_libre.datalink.CAMERA_HOST
                 poke.assert_called_once_with(host)
                 self.assertEqual(factory.call_args.kwargs["host"], host)
             if mode == "lan":

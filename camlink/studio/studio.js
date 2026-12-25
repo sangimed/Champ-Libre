@@ -7,6 +7,7 @@ const scanButton = byId("scan-button");
 const startButton = byId("start-button");
 const stopButton = byId("stop-button");
 const monitorStopButton = byId("monitor-stop-button");
+const monitorRetryButton = byId("monitor-retry-button");
 const quitButton = byId("quit-button");
 const changePassword = byId("change-password");
 const fullscreenButton = byId("fullscreen-button");
@@ -14,6 +15,7 @@ const previewDisplay = byId("preview-display");
 const status = byId("status-message");
 const previewImage = byId("preview-image");
 const previewPlaceholder = byId("preview-placeholder");
+const previewStatus = byId("preview-status");
 const logPanel = byId("session-logs");
 const errorPanel = byId("action-error");
 
@@ -32,11 +34,11 @@ const previewCopy = {
   starting: ["Waiting for video", "Approve pairing on the camera if prompted."],
   live: ["Preview unavailable", "Reconnecting to the preview."],
   stopping: ["Stopping the session", "The camera is ending the stream."],
-  error: ["No video signal", "Check the session status and log."],
+  error: ["Session interrupted", "Check the session status and log."],
   offline: ["Connection lost", "Reconnecting to the local server."],
 };
 const virtualCameraLabels = {
-  disabled: "Disabled",
+  disabled: "Output off",
   pending: "Setting up",
   active: "Active",
   unavailable: "Unavailable",
@@ -52,6 +54,7 @@ let cameraSignature = "";
 let liveViewNetwork = fields.network.value;
 let previousMode = fields.mode.value;
 let previewRetryAt = 0;
+let previewFailed = false;
 let profileLoaded = false;
 let editingSavedPassword = false;
 
@@ -195,8 +198,9 @@ function renderTelemetry() {
   }
   const virtualCamera = byId("signal-vcam");
   if (virtualCamera) {
-    virtualCamera.textContent = virtualCameraLabels[state.virtual_camera] || "—";
-    virtualCamera.dataset.state = state.virtual_camera || "";
+    const outputState = ["starting", "live", "stopping"].includes(state.phase) ? state.virtual_camera : "";
+    virtualCamera.textContent = virtualCameraLabels[outputState] || "";
+    virtualCamera.dataset.state = outputState || "";
   }
 }
 
@@ -238,16 +242,37 @@ function renderLogs() {
 function renderPreview() {
   const available = state.preview && state.phase === "live";
   const retrying = Date.now() < previewRetryAt;
-  const showImage = available && !retrying;
-  if (showImage && !previewImage.hasAttribute("src")) {
+  if (available && !retrying && !previewImage.hasAttribute("src")) {
     previewImage.src = "/preview.mjpg";
   } else if (!available) {
     previewImage.removeAttribute("src");
     previewRetryAt = 0;
+    previewFailed = false;
+    previewStatus.textContent = "";
   }
+  // Multipart MJPEG can receive a frame before the browser dispatches load.
+  const showImage = available && !retrying && previewImage.naturalWidth > 0;
+  if (showImage && previewFailed) {
+    previewFailed = false;
+    previewStatus.textContent = "Preview restored.";
+  }
+  const retryStream = state.phase === "error";
+  const retryPreview = available && previewFailed;
+  if (!retryStream && !retryPreview && document.activeElement === monitorRetryButton) {
+    const focusTarget = document.fullscreenElement === previewDisplay ? fullscreenButton : status;
+    focusTarget.focus({ preventScroll: true });
+  }
+  monitorRetryButton.hidden = !retryStream && !retryPreview;
+  monitorRetryButton.disabled = actionPending;
+  monitorRetryButton.textContent = retryStream ? "Retry stream" : "Retry preview";
   previewImage.hidden = !showImage;
   previewPlaceholder.hidden = showImage;
-  const [title, description] = previewCopy[state.phase] || previewCopy.idle;
+  const [title, description] = state.stream_interrupted && state.phase === "starting"
+    ? ["Camera video interrupted", fields.mode.value === "liveview"
+      ? "Waiting for Live View to reconnect." : "Waiting for video from the camera."]
+    : state.phase === "live" && !previewFailed
+      ? ["Loading preview", "Video is reaching Studio."]
+      : previewCopy[state.phase] || previewCopy.idle;
   byId("preview-title").textContent = title;
   byId("preview-description").textContent = description;
   if (fullscreenButton) {
@@ -261,12 +286,18 @@ function render() {
   const canStop = phase === "starting" || phase === "live";
   document.documentElement.dataset.phase = phase;
   const phaseLabel = byId("phase-label");
-  if (phaseLabel.textContent !== phaseLabels[phase]) phaseLabel.textContent = phaseLabels[phase] || phaseLabels.idle;
-  const statusText = connectionMessage || message || phaseLabels[phase];
+  const phaseText = phase === "starting" && state.stream_interrupted ? "Video interrupted" : phaseLabels[phase];
+  if (phaseLabel.textContent !== phaseText) phaseLabel.textContent = phaseText || phaseLabels.idle;
+  const sessionMessage = message || phaseLabels[phase];
+  const outputUnavailable = canStop && state.virtual_camera === "unavailable";
+  const statusText = connectionMessage || (outputUnavailable
+    ? `${sessionMessage} Virtual camera unavailable.`
+    : sessionMessage);
   if (status.textContent !== statusText) status.textContent = statusText;
   configureFields(!canConfigure || actionPending);
   scanButton.disabled = !canConfigure || actionPending;
   startButton.disabled = !canConfigure || actionPending;
+  byId("preflight-button").disabled = startButton.disabled;
   stopButton.disabled = !canStop || actionPending;
   monitorStopButton.hidden = !canStop;
   monitorStopButton.disabled = stopButton.disabled;
@@ -275,6 +306,7 @@ function render() {
   byId("profile-hint").textContent = state.profiles?.[fields.address.value]
     ? "Saved settings load when you select this camera."
     : "Starting a stream saves settings for this camera.";
+  window.renderStudioProfiles?.(!canConfigure || actionPending);
   renderChecks();
   renderTelemetry();
   renderLogs();
@@ -342,7 +374,7 @@ async function command(path, body = {}, onSuccess) {
   try {
     await request(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-OsmoCam": "studio" },
+      headers: { "Content-Type": "application/json", "X-Champ-Libre": "studio" },
       body: JSON.stringify(body),
     });
     if (onSuccess) onSuccess();
@@ -390,13 +422,11 @@ changePassword.addEventListener("click", () => {
   render();
   if (editingSavedPassword) fields.password.focus();
 });
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (startButton.disabled || !form.reportValidity()) return;
+function sessionPayload() {
   const lan = fields.network.value === "lan";
   const rtmp = fields.mode.value === "rtmp";
   const ssid = lan ? fields.ssid.value : "";
-  const payload = {
+  return {
     mode: fields.mode.value,
     network: fields.network.value,
     address: fields.address.value,
@@ -409,10 +439,23 @@ form.addEventListener("submit", (event) => {
     bitrate: Number(fields.bitrate.value),
     virtual_camera: fields.virtual_camera.checked,
   };
-  void command("/api/start", payload, () => {
+}
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (startButton.disabled || !form.reportValidity()) return;
+  void command("/api/start", sessionPayload(), () => {
     fields.password.value = "";
     editingSavedPassword = false;
   });
+});
+monitorRetryButton.addEventListener("click", () => {
+  if (state.phase === "error") {
+    form.requestSubmit(startButton);
+  } else if (state.preview && previewFailed) {
+    previewRetryAt = 0;
+    previewImage.removeAttribute("src");
+    renderPreview();
+  }
 });
 scanButton.addEventListener("click", () => { void command("/api/scan"); });
 stopButton.addEventListener("click", () => { void command("/api/stop"); });
@@ -428,11 +471,14 @@ quitButton.addEventListener("click", () => {
 });
 
 previewImage.addEventListener("error", () => {
-  if (!previewImage.hasAttribute("src")) return;
+  if (!previewImage.hasAttribute("src") || !state.preview || state.phase !== "live") return;
+  if (!previewFailed) previewStatus.textContent = "Preview lost. Retrying while the stream continues.";
+  previewFailed = true;
   previewRetryAt = Date.now() + 2000;
   previewImage.removeAttribute("src");
   renderPreview();
 });
+previewImage.addEventListener("load", renderPreview);
 if (fullscreenButton) {
   fullscreenButton.addEventListener("click", async () => {
     try {
