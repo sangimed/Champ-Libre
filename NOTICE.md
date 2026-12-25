@@ -8,6 +8,9 @@ endorsed by or sponsored by DJI. OBS Studio is a project of the OBS Project.
 
 ## Prior work
 
+- **OsmoCam** by Luis Rey San and contributors — <https://github.com/luisreysan/osmocam> — MIT License.
+  Champ Libre is a fork of OsmoCam. See the [license and copyright notice](LICENSE).
+
 - **osmosis** by Konrad Iturbe — <https://github.com/KonradIT/osmosis> — MIT License. The camera model
   ids and the app identity used when pairing follow that project's documentation. Its license:
 
@@ -57,7 +60,7 @@ this repository.
 | [Pillow](https://github.com/python-pillow/Pillow) | MIT-CMU |
 | [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) | GPL-2.0 |
 
-OsmoCam's own code is MIT. It uses pyvirtualcam (GPL-2.0) as a separately installed library to reach
+Champ Libre's own code is MIT. It uses pyvirtualcam (GPL-2.0) as a separately installed library to reach
 the OBS Virtual Camera (Windows, macOS) or a v4l2loopback device (Linux). If you build a single bundled
 executable that includes pyvirtualcam, that bundle as a whole must be distributed under the terms of the
 GPL-2.0. OBS Studio (GPL-2.0) and v4l2loopback (GPL-2.0) are installed separately by the user.

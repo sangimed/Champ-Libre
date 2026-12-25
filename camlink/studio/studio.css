@@ -67,25 +67,10 @@ h1, h2, p, dl, dd { margin: 0; }
 .brand-edition { color: var(--muted); font-weight: 500; }
 
 .brand-mark {
-  position: relative;
-  display: grid;
   width: 34px;
   height: 34px;
   flex: none;
-  place-items: center;
-  background: var(--accent);
-  border-radius: 9px;
 }
-
-.brand-mark::before,
-.brand-mark::after {
-  grid-area: 1/1;
-  content: "";
-  border-radius: 50%;
-}
-
-.brand-mark::before { width: 19px; height: 19px; border: 2px solid var(--accent-ink); }
-.brand-mark::after { width: 7px; height: 7px; background: var(--accent-ink); }
 
 [data-phase="live"] { --phase-color: var(--accent); }
 [data-phase="scanning"], [data-phase="starting"], [data-phase="stopping"] { --phase-color: var(--warning); }

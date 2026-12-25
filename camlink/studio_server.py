@@ -32,6 +32,7 @@ STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
+    "/logo.svg": ("logo.svg", "image/svg+xml"),
 }
 
 
@@ -202,7 +203,7 @@ class Studio(logging.Handler):
         """Runs on the asyncio main thread, including all task starts and cancellations."""
         with self.lock:
             if self.closing:
-                raise RuntimeError("OsmoCam Studio is closing.")
+                raise RuntimeError("Champ Libre Studio is closing.")
             if name == "check":
                 if not self.check_task or self.check_task.done():
                     self.check_task = self.loop.create_task(self.refresh_checks())
@@ -479,7 +480,7 @@ async def serve(app, port):
     server_thread = threading.Thread(target=server.serve_forever, daemon=True, name="studio-http")
     server_thread.start()
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"OsmoCam Studio  {url}", flush=True)
+    print(f"Champ Libre Studio  {url}", flush=True)
     threading.Thread(target=webbrowser.open, args=(url,), daemon=True, name="studio-browser").start()
     try:
         await studio.close_requested.wait()

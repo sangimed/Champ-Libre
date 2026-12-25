@@ -1,5 +1,5 @@
 ---
-name: OsmoCam Studio
+name: Champ Libre Studio
 colors:
   background: "#101113"
   surface: "#181a1d"
@@ -41,11 +41,13 @@ Segoe UI, Helvetica Neue and system sans-serif form the UI stack at 14px/1.5. Ca
 
 ## Layout
 
-A top bar shows identity and connection state. The workspace pairs a monitor, telemetry and session log with a session form. The CSS supplies responsive layouts.
+A top bar shows the Champ Libre mark and connection state. The workspace pairs a monitor, telemetry and session log with a session form. The CSS supplies responsive layouts.
 
 ## Shapes
 
 Controls, panels and status treatments use modest rounded corners and thin borders. Focus-visible uses a two-pixel accent outline.
+
+The Champ Libre mark uses a video frame with an open upper-right corner and a diagonal stroke that extends out of the frame. Broad lime shapes stay legible in the favicon and Studio header. The dark tile and neutral border work against both the README and Studio backgrounds.
 
 ## Components
 
@@ -57,4 +59,4 @@ Keep preview and operational status prominent. Retain accessible labels and visi
 
 ## Design review
 
-Design Slop Cop flags the dark palette on the Studio preview. The palette is intentional for the video monitor and matches the surrounding controls. Keep the dark surfaces and preserve legibility for text, controls and status.
+Design Slop Cop flags Studio's dark palette under “Perma dark”. This is a false positive for the video monitor. Dark surfaces surround the feed, and high-contrast text and status accents keep the controls legible.

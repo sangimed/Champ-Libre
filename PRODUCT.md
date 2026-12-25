@@ -12,7 +12,7 @@ People using supported DJI Osmo cameras as webcams or video sources, including o
 
 ## Product Purpose
 
-OsmoCam Studio provides a local browser interface to discover a camera, configure a session, start video, monitor the incoming feed and stop cleanly.
+Champ Libre Studio provides a local browser interface to discover a camera, configure a session, start video, monitor the incoming feed and stop cleanly.
 
 ## Operating Context
 

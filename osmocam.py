@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OsmoCam: use a DJI Osmo camera as a webcam over Wi-Fi (unofficial).
+"""Champ Libre: use a DJI Osmo camera as a webcam over Wi-Fi (unofficial).
 
     osmocam.bat / ./osmocam.sh             # the virtual camera + a preview page at http://127.0.0.1:8090
     osmocam.bat / ./osmocam.sh --no-vcam   # preview page only (no virtual camera needed)
@@ -9,7 +9,7 @@ The camera's live view (H.264, 1280x720 at 30 fps) arrives over the camera's own
 is sent to a virtual camera, which Zoom, Teams, Meet and others can select: "OBS Virtual Camera" on
 Windows and macOS (OBS Studio must be installed), a v4l2loopback device on Linux.
 
-The first time, the camera asks to approve "OSMO" on its screen. While OsmoCam runs, the computer's Wi-Fi
+The first time, the camera asks to approve "OSMO" on its screen. While Champ Libre runs, the computer's Wi-Fi
 is joined to the camera, so internet has to come from another adapter (Ethernet, USB tethering or a
 second Wi-Fi adapter). Ctrl+C stops it and puts the Wi-Fi back on the previous network.
 """
@@ -44,7 +44,7 @@ VCAM_BACKEND = "v4l2loopback" if SYSTEM == "linux" else "obs"
 VCAM_HINTS = {
     "win32": "install OBS Studio (it does not need to be open)",
     "darwin": "install OBS Studio 30 or newer, click Start Virtual Camera in it once and allow its system "
-              "extension (System Settings > Privacy & Security), then start OsmoCam again",
+              "extension (System Settings > Privacy & Security), then start Champ Libre again",
     "linux": "load v4l2loopback: sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label=OsmoCam",
 }
 LIVE_VIEW_SIZE = (1280, 720)        # the camera's live view; other sizes are scaled (and letterboxed) to it
@@ -105,7 +105,7 @@ class Outputs:
     def open_vcam(self) -> None:
         """Open the virtual camera before connecting to the camera. Opening it can take several seconds,
         and fails when it is missing (macOS takes ~13 s to say so): done while video flows, that stalls the
-        live view. Without it, OsmoCam carries on with the preview page only."""
+        live view. Without it, Champ Libre carries on with the preview page only."""
         if not self.use_vcam:
             return
         import pyvirtualcam
@@ -164,7 +164,7 @@ def fit_i420(frame: av.VideoFrame, width: int, height: int) -> np.ndarray:
 
 def start_preview(outputs: Outputs, port: int, quality: int = 80) -> ThreadingHTTPServer:
     """A local page (127.0.0.1 only) with the live picture, to check framing without a video-call app."""
-    page = (b"<!doctype html><title>OsmoCam</title><body style='margin:0;background:#111;display:grid;"
+    page = (b"<!doctype html><title>Champ Libre</title><body style='margin:0;background:#111;display:grid;"
             b"place-items:center;height:100vh'><img src='/stream' style='max-width:100%;max-height:100vh'>")
 
     class Handler(BaseHTTPRequestHandler):
@@ -524,7 +524,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--camera-ip", type=ipaddress.IPv4Address, help="Camera IPv4 address on the LAN")
     parser.add_argument("--ssid", help="Router Wi-Fi name; omit if camera is already on the LAN")
     parser.add_argument("--password", help="Router Wi-Fi password (may be visible in process arguments; prefer OSMOCAM_WIFI_PASSWORD)")
-    parser.add_argument("--studio", action="store_true", help="open the local OsmoCam Studio interface")
+    parser.add_argument("--studio", action="store_true", help="open the local Champ Libre Studio interface")
     parser.add_argument("--studio-port", type=int, default=8765, help="local Studio port (0 selects an available port)")
     return parser
 
@@ -540,7 +540,7 @@ def main() -> None:
         try:
             launch(sys.modules[__name__], args.studio_port)
         except OSError as error:
-            parser.exit(1, f"OsmoCam Studio: {error}\n")
+            parser.exit(1, f"Champ Libre Studio: {error}\n")
         return
     if not 1 <= args.preview_quality <= 100:
         parser.error("--preview-quality must be between 1 and 100")
