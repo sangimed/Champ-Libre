@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-session_logger = logging.getLogger("osmocam.session")
+session_logger = logging.getLogger("champs-libre.session")
 
 
 def log(message: str) -> None:

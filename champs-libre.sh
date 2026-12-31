@@ -1,6 +1,6 @@
 #!/bin/sh
-# Starts OsmoCam on macOS or Linux. The first run creates a private Python environment and installs
-# the requirements (needs internet once). Arguments pass through to osmocam.py, e.g.  ./osmocam.sh --no-vcam
+# Starts Champs-Libre on macOS or Linux. The first run creates a private Python environment and installs
+# the requirements (needs internet once). Arguments pass through to champs_libre.py, e.g.  ./champs-libre.sh --no-vcam
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 case "$(uname -s)" in
@@ -55,4 +55,4 @@ if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$sum" ]; then
     fi
     echo "$sum" > "$stamp"
 fi
-exec "$python" "$here/osmocam.py" "$@"
+exec "$python" "$here/champs_libre.py" "$@"

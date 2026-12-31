@@ -92,7 +92,7 @@ def session_args(app, data, profiles=None):
         args.ssid = field("ssid") or None
         if args.ssid is not None:
             reuse = remember and has_saved_password(profiles or {}, args.ssid)
-            args.password = field("password", "" if reuse else os.environ.get("OSMOCAM_WIFI_PASSWORD", ""))
+            args.password = field("password", "" if reuse else os.environ.get("CHAMPS_LIBRE_WIFI_PASSWORD", ""))
             if len(args.ssid.encode("utf-8")) > 32 or len(args.password.encode("utf-8")) > 63:
                 raise ValueError("Wi-Fi names allow up to 32 bytes and passwords up to 63 bytes.")
     if mode == "rtmp":
@@ -222,7 +222,7 @@ class Studio(logging.Handler):
             stream = dict(self.last_stream)
             metrics = {**self.last_metrics, **state["telemetry"]}
             failure = self.last_failure
-        lines = [f"OsmoCam {__version__} Studio diagnostics",
+        lines = [f"Champs-Libre {__version__} Studio diagnostics",
                  f"Platform: {sys.platform}", f"Session: {state['phase']}",
                  f"Virtual camera: {state['virtual_camera']}"]
         if stream:
@@ -288,7 +288,7 @@ class Studio(logging.Handler):
         """Runs on the asyncio main thread, including all task starts and cancellations."""
         with self.lock:
             if self.closing:
-                raise RuntimeError("OsmoCam Studio is closing.")
+                raise RuntimeError("Champs-Libre Studio is closing.")
             if name == "check":
                 if not self.check_task or self.check_task.done():
                     self.check_task = self.loop.create_task(self.refresh_checks())
@@ -495,7 +495,7 @@ def handler_for(studio):
         def do_POST(self):
             if not self.local():
                 return
-            if (self.headers.get("X-OsmoCam") != "studio"
+            if (self.headers.get("X-Champs-Libre") != "studio"
                     or self.headers.get("Origin") not in {None, f"http://{self.host}"}
                     or self.headers.get_content_type() != "application/json"):
                 self.json(HTTPStatus.FORBIDDEN, {"error": "Request not authorized."})
@@ -581,7 +581,7 @@ async def serve(app, port):
     server_thread = threading.Thread(target=server.serve_forever, daemon=True, name="studio-http")
     server_thread.start()
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"OsmoCam Studio  {url}", flush=True)
+    print(f"Champs-Libre Studio  {url}", flush=True)
     threading.Thread(target=webbrowser.open, args=(url,), daemon=True, name="studio-browser").start()
     try:
         await studio.close_requested.wait()

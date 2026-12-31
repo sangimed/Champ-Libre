@@ -10,19 +10,19 @@
 
 [Setup]
 AppId={{4F23675D-87B8-4DFA-A361-AD40230850A6}
-AppName=OsmoCam Studio
+AppName=Champs-Libre Studio
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
-VersionInfoDescription=OsmoCam Studio Setup
-DefaultDirName={localappdata}\Programs\OsmoCam Studio
-DefaultGroupName=OsmoCam Studio
-UninstallDisplayIcon={app}\OsmoCam.exe
+VersionInfoDescription=Champs-Libre Studio Setup
+DefaultDirName={localappdata}\Programs\Champs-Libre Studio
+DefaultGroupName=Champs-Libre Studio
+UninstallDisplayIcon={app}\Champs-Libre.exe
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 OutputDir={#OutputPath}
-OutputBaseFilename=OsmoCam-{#AppVersion}-Windows-x64-Setup
+OutputBaseFilename=Champs-Libre-{#AppVersion}-Windows-x64-Setup
 WizardStyle=modern
 LicenseFile=..\..\LICENSE
 
@@ -30,13 +30,13 @@ LicenseFile=..\..\LICENSE
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
-Source: "{#PortableExe}"; DestDir: "{app}"; DestName: "OsmoCam.exe"; Flags: ignoreversion
+Source: "{#PortableExe}"; DestDir: "{app}"; DestName: "Champs-Libre.exe"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\OsmoCam Studio"; Filename: "{app}\OsmoCam.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\OsmoCam Studio"; Filename: "{app}\OsmoCam.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\Champs-Libre Studio"; Filename: "{app}\Champs-Libre.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\Champs-Libre Studio"; Filename: "{app}\Champs-Libre.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\OsmoCam.exe"; Description: "Open OsmoCam Studio"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Champs-Libre.exe"; Description: "Open Champs-Libre Studio"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent

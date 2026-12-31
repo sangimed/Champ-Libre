@@ -13,7 +13,7 @@ from camlink import __version__
 RUN_PIP = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('pip', run_name='__main__')"
 RUN_APP = (
     "import runpy, site, sys; site.addsitedir(sys.argv.pop(1)); "
-    "sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('osmocam', run_name='__main__', alter_sys=True)"
+    "sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('champs_libre', run_name='__main__', alter_sys=True)"
 )
 
 
@@ -24,7 +24,7 @@ def dependencies(python, runtime, env):
     root.mkdir(exist_ok=True, parents=True)
     packages = root / f"cp314-{key}"
     if not packages.is_dir():
-        print("First launch: downloading OsmoCam dependencies from PyPI...", flush=True)
+        print("First launch: downloading Champs-Libre dependencies from PyPI...", flush=True)
         with tempfile.TemporaryDirectory(prefix="setup-", dir=root) as temp:
             staging = Path(temp) / "packages"
             subprocess.run(
@@ -46,7 +46,7 @@ def dependencies(python, runtime, env):
 def main():
     args = sys.argv[1:]
     if args == ["--version"]:
-        print(f"OsmoCam {__version__}")
+        print(f"Champs-Libre {__version__}")
         return 0
     runtime = Path(__file__).with_name("runtime")
     python = runtime / "python" / "python.exe"
@@ -59,10 +59,10 @@ def main():
     try:
         packages = dependencies(python, runtime, env)
     except (OSError, subprocess.CalledProcessError) as error:
-        message = "OsmoCam could not install its dependencies. Check your internet connection and try again."
+        message = "Champs-Libre could not install its dependencies. Check your internet connection and try again."
         print(f"{message}\n{error}", file=sys.stderr)
         if not args:
-            ctypes.windll.user32.MessageBoxW(None, message, "OsmoCam Studio", 0x10)
+            ctypes.windll.user32.MessageBoxW(None, message, "Champs-Libre Studio", 0x10)
         return 1
     return subprocess.call(
         [str(python), "-c", RUN_APP, str(packages), str(runtime / "app"),

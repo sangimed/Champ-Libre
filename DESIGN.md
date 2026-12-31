@@ -1,5 +1,5 @@
 ---
-name: OsmoCam Studio
+name: Champs-Libre Studio
 colors:
   background: "#101113"
   surface: "#181a1d"

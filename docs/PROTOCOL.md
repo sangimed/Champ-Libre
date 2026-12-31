@@ -1,6 +1,6 @@
 # DJI Osmo over Wi-Fi: protocol notes
 
-How OsmoCam and Osmo Client talk to a DJI Osmo camera: Bluetooth LE to find, pair and wake
+How Champs-Libre and Osmo Client talk to a DJI Osmo camera: Bluetooth LE to find, pair and wake
 it, then the camera's own Wi-Fi access point for commands, status, live video and file downloads.
 
 This is an unofficial, independent description written for interoperability. Everything here was
@@ -753,7 +753,7 @@ the Osmo Pocket 3 and the Osmo Action 4 are tested with both apps.
 |---|---|---|
 | `0x0010` | Osmo Action 2 | |
 | `0x0012` | Osmo Action 3 | |
-| `0x0014` | Osmo Action 4 | tested with Osmo Client and OsmoCam: H.265 live view (1280×720, 25 fps), 12-byte picture header (5.8); formats (7.2) |
+| `0x0014` | Osmo Action 4 | tested with Osmo Client and Champs-Libre: H.265 live view (1280×720, 25 fps), 12-byte picture header (5.8); formats (7.2) |
 | `0x0015` | Osmo Action 5 Pro | |
 | `0x0017` | Osmo 360 | WPA3 Wi-Fi and 360° video: not supported |
 | `0x0018` | Osmo Action 6 | |

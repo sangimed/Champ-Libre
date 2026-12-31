@@ -31,7 +31,7 @@
     try {
       const { checks } = await request("/api/preflight", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-OsmoCam": "studio" },
+        headers: { "Content-Type": "application/json", "X-Champs-Libre": "studio" },
         body: JSON.stringify(sessionPayload()),
       });
       if (revision !== preflightRevision) return;

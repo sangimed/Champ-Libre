@@ -45,7 +45,7 @@ const virtualCameraLabels = {
 };
 const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 let state = { phase: "offline", logs: [], cameras: [], telemetry: {}, preview: false };
-let connectionMessage = "Connecting to OsmoCam…";
+let connectionMessage = "Connecting to Champs-Libre…";
 let actionPending = false;
 let closed = false;
 let revision = 0;
@@ -347,7 +347,7 @@ async function poll() {
   } catch {
     if (requestedRevision !== revision || actionPending) return;
     state = { ...state, phase: "offline", preview: false, virtual_camera: null };
-    connectionMessage = "Could not reach OsmoCam. Retrying.";
+    connectionMessage = "Could not reach Champs-Libre. Retrying.";
   }
   render();
   if (wasStopping && !startButton.disabled && document.activeElement === status) {
@@ -374,7 +374,7 @@ async function command(path, body = {}, onSuccess) {
   try {
     await request(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-OsmoCam": "studio" },
+      headers: { "Content-Type": "application/json", "X-Champs-Libre": "studio" },
       body: JSON.stringify(body),
     });
     if (onSuccess) onSuccess();

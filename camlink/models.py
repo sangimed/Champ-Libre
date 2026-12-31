@@ -2,7 +2,7 @@
 
 DJI cameras advertise manufacturer data under company id 0x08AA starting with the model id (u16 LE).
 The model ids below come from the MIT-licensed osmosis project (https://github.com/KonradIT/osmosis).
-The Osmo Nano, the Osmo Pocket 3 and the Osmo Action 4 have been tested with OsmoCam; the other Osmo models
+The Osmo Nano, the Osmo Pocket 3 and the Osmo Action 4 have been tested with Champs-Libre; the other Osmo models
 use the same transport and may work fully or in part. The Osmo 360 is excluded (WPA3 Wi-Fi and 360 video).
 """
 

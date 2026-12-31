@@ -16,9 +16,9 @@ try {
     $version = & $Python -c "import platform, struct, sys; from camlink import __version__; sys.exit('Use x64 Python on Windows') if sys.platform != 'win32' or struct.calcsize('P') != 8 or platform.machine().upper() != 'AMD64' else print(__version__)"
     if ($LASTEXITCODE -ne 0) { throw 'Could not determine the Windows package version.' }
 
-    $portableName = "OsmoCam-$version-Windows-x64-Portable"
+    $portableName = "Champs-Libre-$version-Windows-x64-Portable"
     $portableExe = Join-Path $output "$portableName.exe"
-    $setupExe = Join-Path $output "OsmoCam-$version-Windows-x64-Setup.exe"
+    $setupExe = Join-Path $output "Champs-Libre-$version-Windows-x64-Setup.exe"
     New-Item -ItemType Directory -Force -Path $output, $work | Out-Null
     $stage = Join-Path $work ([Guid]::NewGuid().ToString('N'))
     $runtime = Join-Path $stage 'runtime'
@@ -37,7 +37,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The packaged executable failed its startup check.' }
 
     & $InnoCompiler "/DAppVersion=$version" "/DPortableExe=$portableExe" "/DOutputPath=$output" `
-        (Join-Path $PSScriptRoot 'OsmoCam.iss')
+        (Join-Path $PSScriptRoot 'Champs-Libre.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
 
     Get-FileHash -Algorithm SHA256 -LiteralPath $portableExe, $setupExe |

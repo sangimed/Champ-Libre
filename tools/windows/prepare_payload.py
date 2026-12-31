@@ -72,7 +72,7 @@ def prepare(work, payload):
 
     app = payload / "app"
     shutil.copytree(root / "camlink", app / "camlink", ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copyfile(root / "osmocam.py", app / "osmocam.py")
+    shutil.copyfile(root / "champs_libre.py", app / "champs_libre.py")
 
 
 if __name__ == "__main__":

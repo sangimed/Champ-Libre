@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, patch
 
 import av
 
-import osmocam
+import champs_libre
 from camlink.lan_discovery import matching_ip
 from camlink.studio_server import Studio, handler_for
 from camlink.studio_profile import StudioProfile
@@ -26,7 +26,7 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(folder.cleanup)
         profile = StudioProfile(Path(folder.name) / "studio.json")
         profile.save({"ssid": "Studio", "password_saved": True, "remember_password": True})
-        app = SimpleNamespace(build_parser=osmocam.build_parser, finish_thread_call=osmocam.finish_thread_call,
+        app = SimpleNamespace(build_parser=champs_libre.build_parser, finish_thread_call=champs_libre.finish_thread_call,
                               run=AsyncMock())
         studio = Studio(app, profile)
         self.addCleanup(studio.close)
@@ -34,7 +34,7 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_reuse_saved_password_ignores_environment(self):
         studio = self.studio_with_saved_password()
-        with patch.dict(os.environ, {"OSMOCAM_WIFI_PASSWORD": "from-env"}), \
+        with patch.dict(os.environ, {"CHAMPS_LIBRE_WIFI_PASSWORD": "from-env"}), \
                 patch("camlink.studio_profile.system_vault") as vault:
             vault.return_value.get_password.return_value = "from-vault"
             studio.command("start", {"network": "lan", "ssid": "Studio", "remember_password": True})
@@ -57,7 +57,7 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_environment_password_is_session_only_for_another_network(self):
         studio = self.studio_with_saved_password()
-        with patch.dict(os.environ, {"OSMOCAM_WIFI_PASSWORD": "from-env"}), \
+        with patch.dict(os.environ, {"CHAMPS_LIBRE_WIFI_PASSWORD": "from-env"}), \
                 patch("camlink.studio_profile.system_vault") as vault:
             studio.command("start", {"network": "lan", "ssid": "Other", "remember_password": True})
             await studio.task
@@ -153,7 +153,7 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
         preview_ready = asyncio.Event()
 
         async def run(args, studio):
-            outputs = osmocam.Outputs(not args.no_vcam, args.fps)
+            outputs = champs_libre.Outputs(not args.no_vcam, args.fps)
             studio.outputs = outputs
             outputs.on_frame(av.VideoFrame(160, 90, "yuv420p"))
             studio.report("hevc", 25, 4, decode_errors=2, latency_ms=12.5)
@@ -167,7 +167,7 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
         profile_dir = TemporaryDirectory()
         self.addCleanup(profile_dir.cleanup)
         profile = StudioProfile(Path(profile_dir.name) / "studio.json")
-        studio = Studio(SimpleNamespace(build_parser=osmocam.build_parser, run=run), profile)
+        studio = Studio(SimpleNamespace(build_parser=champs_libre.build_parser, run=run), profile)
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(studio))
         worker = threading.Thread(target=server.serve_forever)
         worker.start()
@@ -186,7 +186,7 @@ class StudioTests(unittest.IsolatedAsyncioTestCase):
         async def call(*args, **kwargs):
             return await asyncio.to_thread(request, *args, **kwargs)
 
-        headers = {"Content-Type": "application/json", "X-OsmoCam": "studio"}
+        headers = {"Content-Type": "application/json", "X-Champs-Libre": "studio"}
         try:
             self.assertEqual((await call("/api/start", {}))[0], 403)
             self.assertEqual((await call("/api/check", {}))[0], 403)

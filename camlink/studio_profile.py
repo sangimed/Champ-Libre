@@ -10,7 +10,7 @@ import tempfile
 from .lan_discovery import PRIVATE_LANS
 from .util import data_dir
 
-SERVICE = "OsmoCam Studio Wi-Fi"
+SERVICE = "Champs-Libre Studio Wi-Fi"
 FIELDS = ("mode", "network", "address", "interface", "camera_ip", "ssid",
           "rtmp_address", "resolution", "bitrate", "virtual_camera", "password_saved", "remember_password")
 
